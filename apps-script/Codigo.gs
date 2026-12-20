@@ -2,7 +2,7 @@
  * Puente entre la app «Archivo de Vinilos» y la pestaña «Catálogo» de esta planilla.
  *
  * Instalación (una sola vez):
- *  1. En la planilla: Extensiones > Apps Script. Borra lo que haya y pega este archivo.
+ *  1. Crea un proyecto en script.google.com (o Extensiones > Apps Script en la planilla) y pega este archivo.
  *  2. Elige la función «crearToken» en el desplegable de arriba y pulsa Ejecutar.
  *     Acepta los permisos. El token aparece en el Registro de ejecución: cópialo.
  *  3. Implementar > Nueva implementación > Tipo: Aplicación web.
@@ -14,6 +14,7 @@
  * para que la URL siga siendo la misma.
  */
 
+const PLANILLA_ID = '1j69W79i11GS8PoLWJFOHq_DQPVVrDSVTwzTuKyR1J4o'; // «Vinilos LPs»
 const HOJA = 'Catálogo';
 
 // Columnas A–R: las que ya usa la planilla. S–W: datos propios de la app.
@@ -83,7 +84,7 @@ function comprobarToken_(token) {
 }
 
 function hoja_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(HOJA);
+  const sh = SpreadsheetApp.openById(PLANILLA_ID).getSheetByName(HOJA);
   if (!sh) throw new Error('No existe la pestaña «' + HOJA + '»');
   return sh;
 }
