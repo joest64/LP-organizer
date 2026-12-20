@@ -146,6 +146,15 @@ function escribir_(rows) {
     const needed = rows.length + 1;
     if (sh.getMaxRows() < needed) sh.insertRowsAfter(sh.getMaxRows(), needed - sh.getMaxRows());
     const last = Math.max(sh.getLastRow(), 2);
+    // Las curiosidades de la planilla mandan: la app nunca las sobrescribe con su copia.
+    const prev = sh.getRange(2, 1, last - 1, N).getValues();
+    const iId = col_('id'), iC = col_('curios'), iS = col_('curiosSrc');
+    const guardadas = {};
+    prev.forEach(r => { if (r[iC]) { guardadas['id:' + r[iId]] = [r[iC], r[iS]]; guardadas['k:' + norm_(r[0]) + '|' + norm_(r[1])] = [r[iC], r[iS]]; } });
+    rows.forEach(o => {
+      const g = guardadas['id:' + o.id] || guardadas['k:' + norm_(o.artista) + '|' + norm_(o.album)];
+      if (g) { o.curios = g[0]; o.curiosSrc = g[1]; }
+    });
     sh.getRange(2, 1, last - 1, N).clearContent();
     if (!rows.length) return 0;
 
