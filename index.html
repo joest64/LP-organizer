@@ -1391,7 +1391,7 @@ function openDetail(id, tab='historia') {
       </div>
       ${r.curios ? `<div style="font-size:13.5px;line-height:1.65;white-space:pre-line;">${escapeHtml(r.curios)}</div>
         ${(r.curiosSrc || []).length ? `<div style="font-size:11.5px;color:var(--ink-dim);margin-top:8px;">Fuentes: ${(r.curiosSrc || []).slice(0,5).map(x => `<a href="${escapeHtml(x.uri)}" target="_blank" rel="noopener" style="color:var(--ink-muted);">${escapeHtml(x.title || 'enlace')}</a>`).join(' · ')}</div>` : ''}
-        <div style="font-size:11px;color:var(--ink-dim);margin-top:6px;">Generado por Gemini con búsqueda en Google. Puede contener errores.</div>`
+        <div style="font-size:11px;color:var(--ink-dim);margin-top:6px;">${(r.curiosSrc || []).length ? 'Generado por Gemini con búsqueda en Google.' : 'Generado por Gemini.'} Puede contener errores.</div>`
       : `<p style="font-size:13px;color:var(--ink-dim);">${syncReady() ? 'Buscando historias de la portada, la grabación y anécdotas del disco…' : 'Conecta la planilla (Archivo › Sincronización) para que la app busque la historia de cada disco.'}</p>`}
     </div>
     <div style="margin-bottom:14px;">

@@ -177,8 +177,15 @@ function guardarClave_(key) {
   return { ok: true };
 }
 
-// Se prueba en este orden y se recuerda el primero que funcione (los nombres cambian con el tiempo).
-const MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+// Orden de preferencia. En el plan gratuito, la búsqueda en Google solo está disponible en Gemini 2.5
+// (cupo diario pequeño); los modelos 3.x Lite tienen mucho más cupo pero responden sin buscar en la web.
+const MODELOS = [
+  { id: 'gemini-2.5-flash-lite', web: true },
+  { id: 'gemini-2.5-flash', web: true },
+  { id: 'gemini-3.5-flash-lite', web: false },
+  { id: 'gemini-3.1-flash-lite', web: false },
+  { id: 'gemini-flash-lite-latest', web: false },
+];
 
 function curiosidades_(b) {
   // 1) Si el disco ya tiene curiosidades en la planilla, se devuelven sin volver a buscar.
@@ -202,55 +209,55 @@ function curiosidades_(b) {
 
 function generarCuriosidades_(b) {
   const props = PropertiesService.getScriptProperties();
+  const cache = CacheService.getScriptCache();
   const key = props.getProperty('GEMINI_KEY');
   if (!key || key.length < 30) throw new Error('Falta la clave de Gemini: pégala en la app (Archivo › Sincronización)');
   const edicion = [b.sello, b.cat, b.pais].filter(x => x && x !== 'Por confirmar').join(', ');
-  const prompt =
-    'Eres un experto en historia del rock y en coleccionismo de vinilos. Busca en internet y escribe en español ' +
-    'entre 4 y 6 curiosidades breves y verificables sobre el LP «' + b.album + '» de ' + b.artista +
+  const base =
+    'Eres un experto en historia del rock y en coleccionismo de vinilos. Escribe en español ' +
+    'entre 4 y 6 curiosidades breves sobre el LP «' + b.album + '» de ' + b.artista +
     (b.lanz ? ' (' + b.lanz + ')' : '') + (edicion ? '. Edición del coleccionista: ' + edicion : '') + '.\n' +
     'Prioriza: la historia de la portada y quién la hizo (detalles ocultos, dónde se expone la obra original), ' +
     'anécdotas de la grabación o de la sesión de fotos, récords o datos sorprendentes, y algo propio de esa edición si es relevante.\n' +
     'Reglas: cada curiosidad en una línea que empiece por «• »; datos concretos (nombres, cifras, lugares); ' +
     'si un dato popular es un mito o está en duda, dilo; no inventes nada; sin introducción ni conclusión.';
-  const payload = {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    tools: [{ google_search: {} }],
-    generationConfig: { temperature: 1.0 }
-  };
-  const guardado = props.getProperty('GEMINI_MODEL');
-  const lista = guardado ? [guardado].concat(MODELOS.filter(m => m !== guardado)) : MODELOS;
   let ultimoError = '';
-  for (const modelo of lista) {
-    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+  for (const m of MODELOS) {
+    if (cache.get('agotado_' + m.id)) continue;
+    const prompt = m.web ? 'Busca en internet. ' + base
+      : base + '\nNo tienes acceso a internet: incluye solo datos muy documentados de los que estés seguro.';
+    const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: m.web ? 1.0 : 0.4 } };
+    if (m.web) payload.tools = [{ google_search: {} }];
+    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m.id + ':generateContent', {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
       headers: { 'x-goog-api-key': key }, payload: JSON.stringify(payload)
     });
     const code = res.getResponseCode();
-    const j = JSON.parse(res.getContentText() || '{}');
-    if (code === 404 || code === 400 && /model/i.test(JSON.stringify(j.error || ''))) { ultimoError = modelo + ' no disponible'; continue; }
+    let j = {};
+    try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+    const msg = ((j.error && j.error.message) || '').slice(0, 200);
     if (code === 429) {
-      const msg = ((j.error && j.error.message) || '').slice(0, 300);
-      // Si este modelo no tiene cuota gratuita, se prueba el siguiente.
-      if (/limit:\s*0|free_tier.*0/i.test(msg)) { ultimoError = modelo + ' sin cuota gratuita'; continue; }
-      throw new Error('Gemini: límite de uso alcanzado (' + modelo + '). ' + msg);
+      // Cupo agotado: este modelo se salta durante un rato (6 h si es el límite diario).
+      cache.put('agotado_' + m.id, '1', /per ?day|daily|RPD|PerDay/i.test(msg) ? 21600 : 120);
+      ultimoError = m.id + ': cupo agotado'; continue;
     }
-    if (code !== 200) throw new Error('Gemini ' + code + ': ' + ((j.error && j.error.message) || 'error'));
-    if (guardado !== modelo) props.setProperty('GEMINI_MODEL', modelo);
+    if (code === 404 || code === 400 || code === 403) { ultimoError = m.id + ': ' + (msg || code); continue; }
+    if (code !== 200) throw new Error('Gemini ' + code + ': ' + (msg || 'error'));
     const cand = (j.candidates || [])[0] || {};
     const text = ((cand.content && cand.content.parts) || []).map(p => p.text || '').join('').trim();
-    if (!text) throw new Error('Gemini no devolvió texto');
+    if (!text) { ultimoError = m.id + ': sin texto'; continue; }
     const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
     const vistos = {};
     const sources = chunks.map(c => c.web).filter(w => w && w.uri && !vistos[w.uri] && (vistos[w.uri] = 1))
       .map(w => ({ title: w.title || '', uri: w.uri })).slice(0, 6);
-    return { ok: true, text: text, sources: sources, model: modelo };
+    const nota = m.web ? '' : '\n(Sin búsqueda web: generado de memoria por ' + m.id + '; conviene verificar.)';
+    return { ok: true, text: text + nota, sources: sources, model: m.id, web: m.web };
   }
-  throw new Error('Ningún modelo de Gemini disponible (' + ultimoError + ')');
+  throw new Error('Gemini: límite de uso alcanzado en todos los modelos gratuitos (' + ultimoError + ')');
 }
 
 // Ejecútala desde el editor para comprobar la clave de Gemini (y autorizar el acceso a internet).
 function probarGemini() {
-  const r = curiosidades_({ artista: 'Santana', album: 'Abraxas', lanz: 1970 });
+  const r = generarCuriosidades_({ artista: 'Santana', album: 'Abraxas', lanz: 1970 });
   Logger.log('Modelo: ' + r.model + '\n' + r.text);
 }
