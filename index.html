@@ -1476,7 +1476,18 @@ function scheduleAutoPush() {
   clearTimeout(autoPushTimer);
   autoPushTimer = setTimeout(() => pushSheet(true), 4000);
 }
+function readSyncFromHash() {
+  // Enlace de configuración: …/#sync=<URL /exec>&token=<token>
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get('sync') || !h.get('token')) return false;
+  sync.url = h.get('sync'); sync.token = h.get('token'); sync.auto = true; saveSync();
+  history.replaceState(null, '', location.pathname + location.search);
+  return true;
+}
 function initSyncPanel() {
+  const fromLink = readSyncFromHash();
+  window.__syncFromLink = fromLink;
+  if (fromLink) setTimeout(() => toast('Sincronización con la planilla activada'), 300);
   const u = document.getElementById('syncUrl'), t = document.getElementById('syncToken'), a = document.getElementById('syncAuto');
   u.value = sync.url || ''; t.value = sync.token || ''; a.checked = !!sync.auto;
   u.onchange = () => { sync.url = u.value.trim(); saveSync(); };
@@ -1490,7 +1501,7 @@ function initSyncPanel() {
   }
 }
 initSyncPanel();
-if (sync.auto && syncReady()) setTimeout(() => pullSheet(true), 800);
+if (sync.auto && syncReady()) setTimeout(() => pullSheet(!window.__syncFromLink), 800);
 
 /* ARCHIVE (STATS, SUGGESTIONS, WISHLIST, SHOPS, I/O) */
 function renderArchive() {
