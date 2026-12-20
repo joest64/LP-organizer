@@ -148,7 +148,7 @@ function escribir_(rows) {
 // La app envía la clave una sola vez; queda guardada en las propiedades del script.
 function guardarClave_(key) {
   key = String(key || '').trim();
-  if (!/^AIza[\w-]{30,}$/.test(key)) throw new Error('Eso no parece una clave de Gemini (empieza por «AIza»)');
+  if (!/^\S{30,}$/.test(key) || /^[0-9a-f]{20}$/.test(key)) throw new Error('Eso no parece una clave de Gemini');
   PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', key);
   PropertiesService.getScriptProperties().deleteProperty('GEMINI_MODEL');
   return { ok: true };
@@ -160,7 +160,7 @@ const MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'ge
 function curiosidades_(b) {
   const props = PropertiesService.getScriptProperties();
   const key = props.getProperty('GEMINI_KEY');
-  if (!key || !/^AIza/.test(key)) throw new Error('Falta la clave de Gemini: pégala en la app (Archivo › Sincronización)');
+  if (!key || key.length < 30) throw new Error('Falta la clave de Gemini: pégala en la app (Archivo › Sincronización)');
   const edicion = [b.sello, b.cat, b.pais].filter(x => x && x !== 'Por confirmar').join(', ');
   const prompt =
     'Eres un experto en historia del rock y en coleccionismo de vinilos. Busca en internet y escribe en español ' +
