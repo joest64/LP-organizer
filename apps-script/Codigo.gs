@@ -190,3 +190,9 @@ function curiosidades_(b) {
   }
   throw new Error('Ningún modelo de Gemini disponible (' + ultimoError + ')');
 }
+
+// Ejecútala desde el editor para comprobar la clave de Gemini (y autorizar el acceso a internet).
+function probarGemini() {
+  const r = curiosidades_({ artista: 'Santana', album: 'Abraxas', lanz: 1970 });
+  Logger.log('Modelo: ' + r.model + '\n' + r.text);
+}
