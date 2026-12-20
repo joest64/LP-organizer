@@ -223,7 +223,7 @@ function generarCuriosidades_(b) {
     'si un dato popular es un mito o está en duda, dilo; no inventes nada; sin introducción ni conclusión.';
   let ultimoError = '';
   for (const m of MODELOS) {
-    if (cache.get('agotado_' + m.id)) continue;
+    if (cache.get('agotado_' + m.id)) { ultimoError += m.id + ': en pausa | '; continue; }
     const prompt = m.web ? 'Busca en internet. ' + base
       : base + '\nNo tienes acceso a internet: incluye solo datos muy documentados de los que estés seguro.';
     const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: m.web ? 1.0 : 0.4 } };
@@ -239,19 +239,19 @@ function generarCuriosidades_(b) {
     if (code === 429) {
       // Cupo agotado: este modelo se salta durante un rato (6 h si es el límite diario).
       cache.put('agotado_' + m.id, '1', /per ?day|daily|RPD|PerDay/i.test(msg) ? 21600 : 120);
-      ultimoError = m.id + ': cupo agotado'; continue;
+      ultimoError += m.id + ': cupo agotado (' + msg.slice(0, 120) + ') | '; continue;
     }
-    if (code === 404 || code === 400 || code === 403) { ultimoError = m.id + ': ' + (msg || code); continue; }
+    if (code === 404 || code === 400 || code === 403) { ultimoError += m.id + ': ' + (msg || code) + ' | '; continue; }
     if (code !== 200) throw new Error('Gemini ' + code + ': ' + (msg || 'error'));
     const cand = (j.candidates || [])[0] || {};
     const text = ((cand.content && cand.content.parts) || []).map(p => p.text || '').join('').trim();
-    if (!text) { ultimoError = m.id + ': sin texto'; continue; }
+    if (!text) { ultimoError += m.id + ': sin texto | '; continue; }
     const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
     const vistos = {};
     const sources = chunks.map(c => c.web).filter(w => w && w.uri && !vistos[w.uri] && (vistos[w.uri] = 1))
       .map(w => ({ title: w.title || '', uri: w.uri })).slice(0, 6);
     const nota = m.web ? '' : '\n(Sin búsqueda web: generado de memoria por ' + m.id + '; conviene verificar.)';
-    return { ok: true, text: text + nota, sources: sources, model: m.id, web: m.web };
+    return { ok: true, text: text + nota, sources: sources, model: m.id, web: m.web, saltados: ultimoError };
   }
   throw new Error('Gemini: límite de uso alcanzado en todos los modelos gratuitos (' + ultimoError + ')');
 }
