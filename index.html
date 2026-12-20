@@ -508,6 +508,7 @@
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
         <button class="btn btn-sm" id="btnSyncPull">↓ Traer de la planilla</button>
         <button class="btn btn-primary btn-sm" id="btnSyncPush">↑ Subir a la planilla</button>
+        <button class="btn btn-sm" id="btnCuriosAll" onclick="fetchCuriosAll()">✨ Curiosidades para todos</button>
       </div>
       <p class="mono" id="syncStatus" style="font-size:11.5px;color:var(--ink-dim);margin-top:8px;"></p>
     </div>
@@ -662,7 +663,7 @@ const SUGGESTIONS = [{"artista": "The Allman Brothers Band", "album": "Brothers 
 const SHOPS = [{"nombre": "Discogs Marketplace", "dir": "Online · Envío a España", "hor": "24/7", "url": "https://www.discogs.com/sell/list?format=Vinyl&ships_from=Spain"}, {"nombre": "Revólver Records", "dir": "Carrer dels Tallers, 11 · Barcelona", "hor": "Lun–Sáb 10:00–21:00 · Dom cerrado", "url": "https://www.revolverrecords.es/"}, {"nombre": "Discos Paradiso", "dir": "Carrer de Ferlandina, 39 · Barcelona", "hor": "Lun–Jue 11–20 · Vie 11–14:30 / 16–20 · Sáb 12–19 · Dom cerrado", "url": "https://www.discosparadiso.com/"}, {"nombre": "Disco 100", "dir": "Carrer de l'Escorial, 33 · Barcelona", "hor": "Lun 17–20 · Mar–Sáb 10–13:30 / 17–20 (Dom confirmar)", "url": "http://www.disco100.com/"}, {"nombre": "Vinyl Club Barcelona", "dir": "Carrer del Rosselló, 322 · Barcelona", "hor": "Lun–Mié y Dom 10:30–20:00 · Jue–Sáb cerrado", "url": "https://vinylclubbarcelona.com/"}, {"nombre": "8 MM Records BCN", "dir": "Carrer d'Eduardo Conde, 48 · Barcelona", "hor": "Lun–Vie 17:00–19:30 · Sáb 17–20 · Dom cerrado", "url": "https://www.instagram.com/8mmrecords_bcn/"}];
 const STORAGE_KEY = 'archivo_vinilos_v1';
 
-const DATA_REV = 3;
+const DATA_REV = 4;
 let state = loadState();
 migrateState();
 function migrateState() {
@@ -679,6 +680,7 @@ function migrateState() {
     return cur;
   });
   state.records = [...ordered, ...have.values()];
+  if ((state.dataRev || 1) < 4) state.records.forEach(r => { if (!r.coverManual) { r.cover = ''; r.coverTried = false; r.coverReset = true; } });
   state.dataRev = DATA_REV;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
 }
@@ -823,6 +825,7 @@ function renderExplore() {
   }).join('');
   cards.querySelectorAll('.carousel-card').forEach(el => {
     el.onclick = () => {
+      if (swipeSuppressClick) return;
       const i = Number(el.dataset.idx);
       if (i !== currentIdx) { currentIdx = i; renderExplore(); }
       else openDetail(list[i].id);
@@ -832,20 +835,78 @@ function renderExplore() {
     <div class="swipe-title">${escapeHtml(r.album)}</div>
     <div class="swipe-artist">${escapeHtml(r.artista)}</div>`;
 }
-document.getElementById('swipePrev').onclick = () => { currentIdx--; renderExplore(); };
-document.getElementById('swipeNext').onclick = () => { currentIdx++; renderExplore(); };
-let touchStartX = 0;
+
+/* SWIPE CON INERCIA: el carrusel sigue girando según la velocidad del gesto */
+let spinTimer = null, swipeSuppressClick = false;
+function stopSpin() { clearTimeout(spinTimer); spinTimer = null; }
+function stepExplore(dir) { currentIdx += dir; renderExplore(); }
+function spinExplore(steps, dir) {
+  stopSpin();
+  let done = 0;
+  const tick = () => {
+    stepExplore(dir); done++;
+    const left = steps - done;
+    if (left > 0) {
+      // Rápido al principio y frenando al final, como una rueda.
+      const delay = Math.min(320, 45 + 260 / Math.max(1, left));
+      spinTimer = setTimeout(tick, delay);
+    } else spinTimer = null;
+  };
+  tick();
+}
+document.getElementById('swipePrev').onclick = () => { stopSpin(); stepExplore(-1); };
+document.getElementById('swipeNext').onclick = () => { stopSpin(); stepExplore(1); };
 const shell = document.getElementById('carouselShell');
-shell.addEventListener('touchstart', e => touchStartX = e.changedTouches[0].screenX, {passive:true});
-shell.addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].screenX - touchStartX;
-  if (Math.abs(dx) > 45) { currentIdx += dx < 0 ? 1 : -1; renderExplore(); }
-}, {passive:true});
+shell.style.touchAction = 'pan-y';
+let drag = null;
+shell.addEventListener('pointerdown', e => {
+  if (e.target.closest('.swipe-arrow')) return;
+  const wasSpinning = !!spinTimer;
+  stopSpin();
+  drag = { x0: e.clientX, samples: [{ x: e.clientX, t: performance.now() }], moved: false, wasSpinning };
+}, { passive: true });
+shell.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const now = performance.now();
+  drag.samples.push({ x: e.clientX, t: now });
+  while (drag.samples.length > 2 && now - drag.samples[0].t > 120) drag.samples.shift();
+  const dx = e.clientX - drag.x0;
+  if (Math.abs(dx) > 8) drag.moved = true;
+  document.getElementById('carouselCards').style.transform = `translateX(${dx * 0.5}px)`;
+}, { passive: true });
+function endDrag(e) {
+  if (!drag) return;
+  const cards = document.getElementById('carouselCards');
+  cards.style.transform = '';
+  const dx = e.clientX - drag.x0;
+  const first = drag.samples[0], last = { x: e.clientX, t: performance.now() };
+  const dt = Math.max(16, last.t - first.t);
+  const v = (last.x - first.x) / dt; // px/ms
+  const dir = (Math.abs(v) > 0.05 ? v : dx) < 0 ? 1 : -1;
+  // Un toque que solo detiene el giro no abre la ficha.
+  swipeSuppressClick = drag.moved || drag.wasSpinning;
+  if (swipeSuppressClick) setTimeout(() => { swipeSuppressClick = false; }, 60);
+  if (drag.moved && (Math.abs(dx) > 40 || Math.abs(v) > 0.3)) {
+    const speed = Math.abs(v);
+    const steps = speed < 0.45 ? 1 : Math.min(60, Math.round(speed * speed * 7 + speed * 3));
+    spinExplore(steps, dir);
+  }
+  drag = null;
+}
+shell.addEventListener('pointerup', endDrag);
+shell.addEventListener('pointercancel', endDrag);
+shell.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || Math.abs(e.deltaX) < 4) return;
+  e.preventDefault();
+  if (spinTimer) return;
+  stepExplore(e.deltaX > 0 ? 1 : -1);
+  spinTimer = setTimeout(() => { spinTimer = null; }, 90);
+}, { passive: false });
 document.addEventListener('keydown', e => {
   if (document.querySelector('.modal-backdrop.open')) { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); return; }
   if (document.getElementById('view-explore').classList.contains('active')) {
-    if (e.key === 'ArrowRight') { currentIdx++; renderExplore(); }
-    if (e.key === 'ArrowLeft') { currentIdx--; renderExplore(); }
+    if (e.key === 'ArrowRight') { stopSpin(); stepExplore(1); }
+    if (e.key === 'ArrowLeft') { stopSpin(); stepExplore(-1); }
   }
 });
 
@@ -870,34 +931,130 @@ async function fetchJSON(url) {
   if (!res.ok) throw new Error(res.status);
   return res.json();
 }
+// Apple limita las búsquedas seguidas: espaciarlas y pausar si responde 403/429.
+let itunesPauseUntil = 0, itunesLast = 0;
 async function searchItunes(r) {
+  if (Date.now() < itunesPauseUntil) return [];
+  const wait = itunesLast + 3500 - Date.now();
+  if (wait > 0) await sleep(wait);
+  itunesLast = Date.now();
   const term = encodeURIComponent(`${r.artista} ${r.album}`.replace(/[()\[\]]/g,' '));
-  const j = await fetchJSON(`https://itunes.apple.com/search?term=${term}&entity=album&media=music&limit=12`);
+  const res = await fetch(`https://itunes.apple.com/search?term=${term}&entity=album&media=music&limit=10`);
+  if (res.status === 403 || res.status === 429) { itunesPauseUntil = Date.now() + 120000; return []; }
+  if (!res.ok) return [];
+  const j = await res.json();
   return (j.results || []).filter(x => x.artworkUrl100).map(x => ({
     url: x.artworkUrl100.replace('100x100bb', '600x600bb'),
-    thumb: x.artworkUrl100.replace('100x100bb', '200x200bb'),
+    thumb: x.artworkUrl100.replace('100x100bb', '250x250bb'),
     title: x.collectionName, artist: x.artistName,
     year: x.releaseDate ? Number(x.releaseDate.slice(0,4)) : null, src: 'Apple'
   }));
 }
-async function searchMB(r) {
+// MusicBrainz pide como máximo 1 petición por segundo.
+let mbLast = 0;
+async function mbJSON(url) {
+  const wait = mbLast + 1100 - Date.now();
+  if (wait > 0) await sleep(wait);
+  mbLast = Date.now();
+  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (res.status === 503) { await sleep(2000); mbLast = Date.now(); return fetchJSON(url); }
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+async function searchMB(r, withEditions) {
   const q = encodeURIComponent(`artist:"${r.artista.replace(/"/g,'')}" AND releasegroup:"${r.album.replace(/"/g,'')}"`);
-  const j = await fetchJSON(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=6`);
-  return (j['release-groups'] || []).map(g => ({
+  const j = await mbJSON(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=5`);
+  const groups = (j['release-groups'] || []).map(g => ({
+    id: g.id, title: g.title, artist: (g['artist-credit'] || []).map(a => a.name).join(' '),
+    year: g['first-release-date'] ? Number(g['first-release-date'].slice(0,4)) : null
+  }));
+  const out = groups.map(g => ({
     url: `https://coverartarchive.org/release-group/${g.id}/front-500`,
     thumb: `https://coverartarchive.org/release-group/${g.id}/front-250`,
-    title: g.title, artist: (g['artist-credit'] || []).map(a => a.name).join(' '),
-    year: g['first-release-date'] ? Number(g['first-release-date'].slice(0,4)) : null, src: 'MusicBrainz'
+    title: g.title, artist: g.artist, year: g.year, src: 'MusicBrainz'
   }));
+  // Portadas de cada edición del disco más probable (p. ej. las dos de Beggars Banquet).
+  const best = groups.map(g => ({ g, sc: scoreCand(r, g) })).sort((x, y) => y.sc - x.sc)[0];
+  if (withEditions && best && best.sc >= 0.5) {
+    try {
+      const rel = await mbJSON(`https://musicbrainz.org/ws/2/release?release-group=${best.g.id}&fmt=json&limit=100`);
+      (rel.releases || []).filter(x => x['cover-art-archive'] && x['cover-art-archive'].front).slice(0, 30).forEach(x => out.push({
+        url: `https://coverartarchive.org/release/${x.id}/front-500`,
+        thumb: `https://coverartarchive.org/release/${x.id}/front-250`,
+        title: best.g.title, artist: best.g.artist, year: x.date ? Number(x.date.slice(0,4)) : best.g.year,
+        src: `Edición ${[x.date && x.date.slice(0,4), x.country].filter(Boolean).join(' ')}`.trim()
+      }));
+    } catch(e) {}
+  }
+  return out;
 }
-async function searchCovers(r) {
+async function searchCovers(r, withEditions = true) {
   const out = [];
+  try { out.push(...await searchMB(r, withEditions)); } catch(e) {}
   try { out.push(...await searchItunes(r)); } catch(e) {}
-  try { out.push(...await searchMB(r)); } catch(e) {}
   const seen = new Set();
   return out.map(c => ({ ...c, score: scoreCand(r, c) }))
     .filter(c => !seen.has(c.url) && seen.add(c.url))
     .sort((a, b) => b.score - a.score);
+}
+
+/* Comparación visual: huella de 8x8 en color, centrada (las fotos tienen suelo y reflejos en los bordes). */
+const featCache = new Map();
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const i = new Image(); i.crossOrigin = 'anonymous';
+    const t = setTimeout(() => rej(new Error('timeout')), 15000);
+    i.onload = () => { clearTimeout(t); res(i); };
+    i.onerror = () => { clearTimeout(t); rej(new Error('img')); };
+    i.src = src;
+  });
+}
+async function imgFeature(src, crop) {
+  const key = src + '|' + crop;
+  if (featCache.has(key)) return featCache.get(key);
+  const img = await loadImg(src);
+  const S = 8, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+  const cx = cv.getContext('2d');
+  const w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h) * crop;
+  cx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
+  const d = cx.getImageData(0, 0, S, S).data, v = [];
+  for (let i = 0; i < d.length; i += 4) v.push(d[i], d[i+1], d[i+2]);
+  // Normaliza brillo y contraste por canal para compensar la luz de la foto.
+  const f = [];
+  for (let c = 0; c < 3; c++) {
+    const ch = v.filter((_, i) => i % 3 === c);
+    const m = ch.reduce((a, b) => a + b, 0) / ch.length;
+    const sd = Math.sqrt(ch.reduce((a, b) => a + (b - m) ** 2, 0) / ch.length) || 1;
+    f.push({ m, z: ch.map(x => (x - m) / sd) });
+  }
+  featCache.set(key, f);
+  return f;
+}
+function featDist(a, b) {
+  let shape = 0, color = 0;
+  for (let c = 0; c < 3; c++) {
+    for (let i = 0; i < a[c].z.length; i++) shape += Math.abs(a[c].z[i] - b[c].z[i]);
+    color += Math.abs(a[c].m - b[c].m) / 255;
+  }
+  return shape / (3 * a[0].z.length) + color * 0.6;
+}
+async function rankByPhoto(r, cands) {
+  if (!r.photo) return cands;
+  let own;
+  try { own = await imgFeature(r.photo, 0.72); } catch(e) { return cands; }
+  const out = [];
+  for (const c of cands) {
+    try { c.visual = featDist(own, await imgFeature(c.thumb, 0.9)); } catch(e) { c.visual = 99; }
+    out.push(c);
+  }
+  return out.sort((a, b) => (a.visual - b.visual) || (b.score - a.score));
+}
+async function pickCover(r) {
+  const cands = (await searchCovers(r, !!r.photo)).filter(c => c.score >= 0.5);
+  if (!cands.length) return null;
+  if (!r.photo) return cands[0];
+  const ranked = await rankByPhoto(r, cands);
+  return ranked[0] && ranked[0].visual < 90 ? ranked[0] : cands[0];
 }
 const sleep = ms => new Promise(res => setTimeout(res, ms));
 let coverQueueRunning = false;
@@ -907,16 +1064,15 @@ async function autoFillCovers() {
   try {
     for (const r of state.records) {
       if (r.cover || r.coverTried) continue;
-      const cands = await searchCovers(r);
-      const best = cands[0];
-      r.coverTried = true;
-      if (best && best.score >= 0.5) { r.cover = best.url; r.coverSrc = best.src; }
+      let best = null;
+      try { best = await pickCover(r); } catch(e) {}
+      r.coverTried = true; r.coverReset = false;
+      if (best) { r.cover = best.url; r.coverSrc = best.src; r.coverAuto = true; }
       saveState();
       if (document.getElementById('view-explore').classList.contains('active')) {
         const vis = [currentIdx-1, currentIdx, currentIdx+1].map(i => state.records[(i + state.records.length) % state.records.length]);
-        if (vis.includes(r)) renderExplore();
+        if (vis.includes(r) && !spinTimer) renderExplore();
       }
-      await sleep(1200); // respeta los límites de las APIs
     }
   } finally { coverQueueRunning = false; }
 }
@@ -924,14 +1080,16 @@ async function showCoverPicker(id) {
   const r = state.records.find(x => x.id === id);
   const box = document.getElementById('coverPicker');
   if (!r || !box) return;
-  box.innerHTML = '<p class="mono" style="font-size:12px;color:var(--ink-dim);margin-top:10px;">Buscando portadas…</p>';
-  const cands = (await searchCovers(r)).slice(0, 12);
+  box.innerHTML = '<p class="mono" style="font-size:12px;color:var(--ink-dim);margin-top:10px;">Buscando portadas y ediciones…</p>';
+  let cands = (await searchCovers(r, true)).filter(c => c.score >= 0.35);
+  if (r.photo) cands = await rankByPhoto(r, cands);
+  cands = cands.slice(0, 18);
   const own = r.photo ? `<div class="cover-compare">
       <figure><img src="${escapeHtml(r.photo)}" alt=""><figcaption>TU FOTO</figcaption></figure>
       <figure><img src="${escapeHtml(r.cover || '')}" alt="" onerror="this.style.visibility='hidden'"><figcaption>PORTADA ACTUAL</figcaption></figure>
     </div>` : '';
   box.innerHTML = own + (cands.length ? `
-    <div class="spec-label" style="margin-top:10px;">Toca la que coincide con tu disco</div>
+    <div class="spec-label" style="margin-top:10px;">${r.photo ? 'Ordenadas por parecido con tu foto. ' : ''}Toca la que coincide con tu disco</div>
     <div class="cover-pick-grid">${cands.map((c, i) => `
       <button class="cover-pick ${c.url === r.cover ? 'sel' : ''}" title="${escapeHtml(c.artist + ' — ' + c.title + (c.year ? ' (' + c.year + ')' : '') + ' · ' + c.src)}" data-i="${i}">
         <img src="${escapeHtml(c.thumb)}" alt="" loading="lazy" onerror="this.closest('.cover-pick').remove()">
@@ -947,7 +1105,7 @@ async function showCoverPicker(id) {
 function setCover(id, url, src='') {
   const r = state.records.find(x => x.id === id);
   if (!r) return;
-  r.cover = url; r.coverSrc = src; r.coverTried = true; r.useOwn = false;
+  r.cover = url; r.coverSrc = src; r.coverTried = true; r.useOwn = false; r.coverAuto = false; r.coverManual = true;
   saveState(); openDetail(id); renderExplore();
   toast(url ? 'Portada actualizada' : 'Portada quitada');
 }
@@ -1173,6 +1331,16 @@ function openDetail(id, tab='historia') {
       <div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:4px;">NOTA VERIFICADA</div>
       <p style="font-size:13.5px;line-height:1.65;">${escapeHtml(note)}</p>
     </div>` : `<p style="font-size:13px;color:var(--ink-dim);margin-bottom:12px;">Aún sin notas de historia curadas para este LP. Puedes añadir las tuyas abajo.</p>`}
+    <div class="panel-card" style="background:var(--surface-2);margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <span class="mono" style="font-size:11px;color:var(--accent);">CURIOSIDADES</span>
+        <button class="btn btn-sm" id="btnCurios" onclick="fetchCurios(${r.id})">${r.curios ? '↻ Volver a buscar' : '✨ Buscar con Gemini'}</button>
+      </div>
+      ${r.curios ? `<div style="font-size:13.5px;line-height:1.65;white-space:pre-line;">${escapeHtml(r.curios)}</div>
+        ${(r.curiosSrc || []).length ? `<div style="font-size:11.5px;color:var(--ink-dim);margin-top:8px;">Fuentes: ${(r.curiosSrc || []).slice(0,5).map(x => `<a href="${escapeHtml(x.uri)}" target="_blank" rel="noopener" style="color:var(--ink-muted);">${escapeHtml(x.title || 'enlace')}</a>`).join(' · ')}</div>` : ''}
+        <div style="font-size:11px;color:var(--ink-dim);margin-top:6px;">Generado por Gemini con búsqueda en Google. Puede contener errores.</div>`
+      : `<p style="font-size:13px;color:var(--ink-dim);">Historias de la portada, la grabación y anécdotas del disco, buscadas en internet.</p>`}
+    </div>
     <div style="margin-bottom:14px;">
       <label class="spec-label" style="display:block;margin-bottom:6px;">Notas personales / escucha</label>
       <textarea class="field" rows="3" placeholder="Apunta sensaciones de escucha, historial del ejemplar, comparativas..." onchange="updateField(${r.id}, 'notas', this.value)">${escapeHtml(r.notas||'')}</textarea>
@@ -1408,7 +1576,9 @@ function recordToRow(r, i) {
     url: discogsUrl(r), rev: r.rev || '', id: r.id,
     notas: r.notas || '',
     tracks: (r.tracks || []).map(t => (t.fav ? '★ ' : '') + t.title).join(' | '),
-    fav: r.fav ? 'Sí' : '', cover: r.cover || ''
+    fav: r.fav ? 'Sí' : '', cover: r.cover || '',
+    curios: r.curios || '',
+    curiosSrc: (r.curiosSrc || []).map(x => `${x.title || ''} <${x.uri}>`).join('\n')
   };
 }
 function rowToRecord(row, base) {
@@ -1420,7 +1590,9 @@ function rowToRecord(row, base) {
   r.fav = /^(s[ií]|x|true|1)$/i.test((row.fav || '').trim());
   r.tracks = (row.tracks || '').split('|').map(t => t.trim()).filter(Boolean)
     .map(t => ({ title: t.replace(/^★\s*/, ''), fav: t.startsWith('★') }));
-  if (row.cover && row.cover !== r.cover) { r.cover = row.cover; r.coverTried = true; }
+  if (row.cover && row.cover !== r.cover && !r.coverReset) { r.cover = row.cover; r.coverTried = true; }
+  r.curios = (row.curios || '').trim();
+  r.curiosSrc = (row.curiosSrc || '').split('\n').map(l => l.match(/^(.*)<(\S+)>\s*$/)).filter(Boolean).map(m => ({ title: m[1].trim(), uri: m[2] }));
   return r;
 }
 async function pullSheet(silent = false) {
@@ -1502,6 +1674,54 @@ function initSyncPanel() {
 }
 initSyncPanel();
 if (sync.auto && syncReady()) setTimeout(() => pullSheet(!window.__syncFromLink), 800);
+
+/* CURIOSIDADES CON GEMINI (a través del script de la planilla) */
+async function requestCurios(r) {
+  const res = await fetch(sync.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ token: sync.token, action: 'curiosidades', artista: r.artista, album: r.album, lanz: r.lanz, sello: r.sello, cat: r.cat, pais: r.pais })
+  });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'Error del script');
+  return j;
+}
+async function fetchCurios(id) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return;
+  if (!syncReady()) { toast('Primero conecta la planilla en Archivo › Sincronización'); return; }
+  const btn = document.getElementById('btnCurios');
+  if (btn) { btn.disabled = true; btn.textContent = 'Buscando…'; }
+  try {
+    const j = await requestCurios(r);
+    r.curios = j.text; r.curiosSrc = j.sources || [];
+    saveState();
+    const modalOpen = document.getElementById('detailModal').classList.contains('open');
+    if (modalOpen) openDetail(id, 'historia');
+  } catch (e) {
+    toast('Gemini no respondió: ' + e.message);
+    if (btn) { btn.disabled = false; btn.textContent = '✨ Buscar con Gemini'; }
+  }
+}
+let curiosBatchRunning = false;
+async function fetchCuriosAll() {
+  if (!syncReady()) { toast('Primero conecta la planilla'); return; }
+  if (curiosBatchRunning) { curiosBatchRunning = false; return; }
+  curiosBatchRunning = true;
+  const btn = document.getElementById('btnCuriosAll');
+  const todo = state.records.filter(r => !r.curios);
+  let done = 0, fail = 0;
+  for (const r of todo) {
+    if (!curiosBatchRunning) break;
+    if (btn) btn.textContent = `Detener (${done}/${todo.length})`;
+    try { const j = await requestCurios(r); r.curios = j.text; r.curiosSrc = j.sources || []; done++; saveState(); }
+    catch (e) { fail++; if (/cuota|quota|429/i.test(e.message)) { toast('Gemini: límite de uso alcanzado; sigue más tarde'); break; } }
+    await sleep(1500);
+  }
+  curiosBatchRunning = false;
+  if (btn) btn.textContent = '✨ Curiosidades para todos';
+  toast(`Curiosidades: ${done} nuevas${fail ? ' · ' + fail + ' fallidas' : ''}`);
+}
 
 /* ARCHIVE (STATS, SUGGESTIONS, WISHLIST, SHOPS, I/O) */
 function renderArchive() {

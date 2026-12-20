@@ -9,6 +9,8 @@
  *     Ejecutar como: Yo. Quién tiene acceso: Cualquier persona. Implementar.
  *  4. Copia la URL de la aplicación web (termina en /exec).
  *  5. En la app: Archivo > Sincronización con Google Sheets. Pega la URL y el token.
+ *  6. Curiosidades con Gemini: crea una clave gratuita en https://aistudio.google.com/apikey y guárdala
+ *     en Configuración del proyecto > Propiedades del script, con el nombre GEMINI_KEY.
  *
  * Si cambias este código, usa Implementar > Gestionar implementaciones > Editar > Nueva versión,
  * para que la URL siga siendo la misma.
@@ -42,6 +44,8 @@ const COLUMNAS = [
   ['tracks', 'Canciones Favoritas'],
   ['fav', 'Favorito'],
   ['cover', 'Portada (URL)'],
+  ['curios', 'Curiosidades'],
+  ['curiosSrc', 'Fuentes Curiosidades'],
 ];
 const N = COLUMNAS.length;
 // Columnas que deben quedarse como texto (si no, «00123» pasa a 123 o «1973?» a fecha).
@@ -65,6 +69,7 @@ function doPost(e) {
   return responder_(() => {
     const body = JSON.parse(e.postData.contents);
     comprobarToken_(body.token);
+    if (body.action === 'curiosidades') return curiosidades_(body);
     if (!Array.isArray(body.rows)) throw new Error('Faltan filas');
     const escritas = escribir_(body.rows);
     return { ok: true, written: escritas };
@@ -135,4 +140,53 @@ function escribir_(rows) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------- Curiosidades con Gemini (búsqueda en Google) ---------- */
+
+// Se prueba en este orden y se recuerda el primero que funcione (los nombres cambian con el tiempo).
+const MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+
+function curiosidades_(b) {
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('GEMINI_KEY');
+  if (!key) throw new Error('Falta la clave GEMINI_KEY en las propiedades del script');
+  const edicion = [b.sello, b.cat, b.pais].filter(x => x && x !== 'Por confirmar').join(', ');
+  const prompt =
+    'Eres un experto en historia del rock y en coleccionismo de vinilos. Busca en internet y escribe en español ' +
+    'entre 4 y 6 curiosidades breves y verificables sobre el LP «' + b.album + '» de ' + b.artista +
+    (b.lanz ? ' (' + b.lanz + ')' : '') + (edicion ? '. Edición del coleccionista: ' + edicion : '') + '.\n' +
+    'Prioriza: la historia de la portada y quién la hizo (detalles ocultos, dónde se expone la obra original), ' +
+    'anécdotas de la grabación o de la sesión de fotos, récords o datos sorprendentes, y algo propio de esa edición si es relevante.\n' +
+    'Reglas: cada curiosidad en una línea que empiece por «• »; datos concretos (nombres, cifras, lugares); ' +
+    'si un dato popular es un mito o está en duda, dilo; no inventes nada; sin introducción ni conclusión.';
+  const payload = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature: 1.0 }
+  };
+  const guardado = props.getProperty('GEMINI_MODEL');
+  const lista = guardado ? [guardado].concat(MODELOS.filter(m => m !== guardado)) : MODELOS;
+  let ultimoError = '';
+  for (const modelo of lista) {
+    const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-goog-api-key': key }, payload: JSON.stringify(payload)
+    });
+    const code = res.getResponseCode();
+    const j = JSON.parse(res.getContentText() || '{}');
+    if (code === 404 || code === 400 && /model/i.test(JSON.stringify(j.error || ''))) { ultimoError = modelo + ' no disponible'; continue; }
+    if (code === 429) throw new Error('Gemini: cuota agotada, prueba más tarde');
+    if (code !== 200) throw new Error('Gemini ' + code + ': ' + ((j.error && j.error.message) || 'error'));
+    if (guardado !== modelo) props.setProperty('GEMINI_MODEL', modelo);
+    const cand = (j.candidates || [])[0] || {};
+    const text = ((cand.content && cand.content.parts) || []).map(p => p.text || '').join('').trim();
+    if (!text) throw new Error('Gemini no devolvió texto');
+    const chunks = (cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [];
+    const vistos = {};
+    const sources = chunks.map(c => c.web).filter(w => w && w.uri && !vistos[w.uri] && (vistos[w.uri] = 1))
+      .map(w => ({ title: w.title || '', uri: w.uri })).slice(0, 6);
+    return { ok: true, text: text, sources: sources, model: modelo };
+  }
+  throw new Error('Ningún modelo de Gemini disponible (' + ultimoError + ')');
 }
