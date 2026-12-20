@@ -1,0 +1,19 @@
+{
+  "name": "Archivo de Vinilos",
+  "short_name": "Vinilos LP",
+  "description": "Gemelo digital de estantería y catálogo de vinilos LPs con swipe, rotación y notas.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#141312",
+  "theme_color": "#141312",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

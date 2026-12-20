@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="theme-color" content="#141312">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vinilos LP">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Archivo de Vinilos — Listening Bar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,400..600,0..100,0..1;1,9..144,400..500,0..100,0..1&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #141312;
+    --surface: #1F1D1A;
+    --surface-2: #282521;
+    --surface-3: #322E29;
+    --border: rgba(239, 236, 230, 0.11);
+    --border-strong: rgba(239, 236, 230, 0.22);
+    --ink: #EFECE6;
+    --ink-muted: #B5AEA1;
+    --ink-dim: #8C857A;
+    --accent: #D4A359;
+    --accent-soft: rgba(212, 163, 89, 0.14);
+    --accent-ink: #141312;
+    --walnut-dark: #221811;
+    --walnut: #3D2B1F;
+    --walnut-hi: #5C412F;
+    --sage: #9DB0A0;
+    --stone: #C6B28B;
+    --terra: #C47A61;
+    --rust: #A65D4E;
+    --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+    --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --radius: 14px;
+    --nav-h: 64px;
+  }
+  [data-theme="light"] {
+    --bg: #F4F1EA;
+    --surface: #FAF8F4;
+    --surface-2: #EFEBE2;
+    --surface-3: #E5DFD3;
+    --border: rgba(26, 25, 24, 0.11);
+    --border-strong: rgba(26, 25, 24, 0.22);
+    --ink: #1A1918;
+    --ink-muted: #524E47;
+    --ink-dim: #736D63;
+    --accent: #2C4C5B;
+    --accent-soft: rgba(44, 76, 91, 0.10);
+    --accent-ink: #FAF8F4;
+    --walnut-dark: #5A402D;
+    --walnut: #7B5A42;
+    --walnut-hi: #9A7456;
+    --shadow: 0 16px 38px rgba(26, 25, 24, 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  body { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 84px; }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Header */
+  header.topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .brand h1 {
+    font-family: var(--font-serif); font-weight: 500; font-variation-settings: "SOFT" 60, "opsz" 32;
+    font-size: clamp(1.15rem, 2.5vw, 1.45rem); letter-spacing: -0.02em; white-space: nowrap;
+  }
+  .brand-pill {
+    font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted);
+    padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; white-space: nowrap;
+  }
+  .top-nav { display: none; gap: 4px; background: var(--surface); padding: 4px; border-radius: 999px; border: 1px solid var(--border); }
+  .top-nav button {
+    font-size: 13px; font-weight: 500; color: var(--ink-muted); padding: 7px 14px; border-radius: 999px; transition: all 0.2s;
+  }
+  .top-nav button.active { background: var(--accent); color: var(--accent-ink); }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface); display: grid; place-items: center; color: var(--ink); transition: all 0.2s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Bottom Mobile Nav */
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    height: var(--nav-h); background: color-mix(in srgb, var(--surface) 95%, transparent);
+    backdrop-filter: blur(12px); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+  }
+  nav.bottom-nav button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    font-size: 11px; color: var(--ink-dim); font-weight: 500;
+  }
+  nav.bottom-nav button.active { color: var(--accent); }
+  @media (min-width: 820px) {
+    .top-nav { display: flex; }
+    nav.bottom-nav { display: none; }
+    body { padding-bottom: 40px; }
+  }
+
+  /* Floating + Button */
+  .fab-add {
+    position: fixed; right: 20px; bottom: 80px; z-index: 45;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    display: grid; place-items: center; transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .fab-add:hover { transform: scale(1.06); }
+  @media (min-width: 820px) { .fab-add { bottom: 28px; right: 28px; } }
+
+  main { width: 100%; max-width: 1160px; margin: 0 auto; padding: 20px 16px; flex: 1; }
+  .view { display: none; animation: fadeIn 0.22s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Badges & Mono */
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums;
+    padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .badge-m, .badge-nm { color: var(--sage); border-color: rgba(157,176,160,0.45); }
+  .badge-vgplus, .badge-vg { color: var(--accent); border-color: rgba(212,163,89,0.45); }
+  .badge-gplus, .badge-g { color: var(--terra); border-color: rgba(196,122,97,0.45); }
+  .badge-f, .badge-p { color: var(--rust); border-color: rgba(166,93,78,0.45); }
+  .badge-ng { color: var(--ink-dim); border-style: dashed; border-color: var(--ink-dim); }
+  .badge-rot { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .badge-rev { color: #E2B366; border-color: rgba(226,179,102,0.5); }
+
+  /* Generated Vinyl Cover */
+  .cover-wrap { position: relative; aspect-ratio: 1/1; border-radius: 8px; user-select: none; }
+  .cover-art {
+    position: relative; z-index: 2; width: 100%; height: 100%; border-radius: 8px;
+    overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 12px;
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: transform 0.35s cubic-bezier(.22,.61,.36,1);
+  }
+  .cover-art::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 40%, rgba(0,0,0,0.22) 100%);
+  }
+  .vinyl-disc {
+    position: absolute; z-index: 1; top: 4%; left: 10%; width: 92%; height: 92%;
+    border-radius: 50%; background: radial-gradient(circle at center, #111 0%, #111 33%, #1e1e1e 34%, #0b0b0b 36%, #1c1c1c 48%, #0c0c0c 52%, #181818 68%, #0d0d0d 72%, #141414 100%);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    transition: transform 0.42s cubic-bezier(.22,.61,.36,1);
+    display: grid; place-items: center;
+  }
+  .vinyl-disc.pearl { background: radial-gradient(circle at center, #ddd 0%, #eee 35%, #d6d4cd 50%, #f1efe8 65%, #cfccc2 100%); }
+  .vinyl-disc.clear { background: radial-gradient(circle at center, rgba(240,240,235,0.45) 0%, rgba(210,210,205,0.22) 45%, rgba(235,235,230,0.35) 70%, rgba(190,190,185,0.28) 100%); border: 1px solid rgba(255,255,255,0.35); }
+  .vinyl-disc.split { background: conic-gradient(#2E7D5B 0deg 180deg, #6A3E75 180deg 360deg); }
+  .vinyl-label { width: 32%; height: 32%; border-radius: 50%; border: 2px solid rgba(0,0,0,0.25); display: grid; place-items: center; }
+  .vinyl-hole { width: 14%; height: 14%; border-radius: 50%; background: var(--bg); }
+  .cover-wrap.peek .vinyl-disc { transform: translateX(34%) rotate(18deg); }
+  .cover-wrap.peek .cover-art { transform: translateX(-8%); }
+
+  /* View 1: Explorar (Swipe) */
+  .swipe-stage { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 8px; }
+  .carousel-shell {
+    position: relative; width: 100%; max-width: 720px; height: clamp(260px, 52vw, 350px);
+    display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-y;
+  }
+  .carousel-card {
+    position: absolute; width: clamp(220px, 46vw, 300px); transition: transform 0.36s cubic-bezier(.22,.61,.36,1), opacity 0.3s ease;
+    cursor: pointer;
+  }
+  .carousel-card.center { z-index: 5; transform: translateX(0) scale(1); opacity: 1; }
+  .carousel-card.left { z-index: 3; transform: translateX(-68%) scale(0.82); opacity: 0.48; filter: brightness(0.75); }
+  .carousel-card.right { z-index: 3; transform: translateX(68%) scale(0.82); opacity: 0.48; filter: brightness(0.75); }
+  .carousel-card.hidden { opacity: 0; pointer-events: none; transform: scale(0.7); }
+  .swipe-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 8;
+    width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--border); display: grid; place-items: center; color: var(--ink);
+  }
+  .swipe-arrow.prev { left: 6px; }
+  .swipe-arrow.next { right: 6px; }
+  .swipe-meta { text-align: center; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .swipe-title {
+    font-family: var(--font-serif); font-weight: 500; font-variation-settings: "SOFT" 60, "opsz" 48;
+    font-size: clamp(1.5rem, 4.5vw, 2.05rem); line-height: 1.15; letter-spacing: -0.02em;
+  }
+  .swipe-artist { color: var(--ink-muted); font-size: 1rem; }
+  .badge-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); transition: all 0.2s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* Mini Walnut Strip */
+  .mini-shelf-wrap {
+    width: 100%; max-width: 780px; margin-top: 8px; padding: 10px 10px 14px;
+    background: linear-gradient(180deg, var(--walnut-dark) 0%, #1a120d 100%);
+    border: 3px solid var(--walnut); border-bottom-width: 8px; border-radius: 8px;
+    overflow-x: auto;
+  }
+  .mini-shelf { display: flex; align-items: flex-end; gap: 2px; min-width: max-content; height: 52px; padding: 0 4px; }
+  .mini-spine {
+    height: 44px; border-radius: 2px 2px 0 0; border: 1px solid rgba(0,0,0,0.35);
+    transition: transform 0.2s, box-shadow 0.2s; cursor: pointer; opacity: 0.78;
+  }
+  .mini-spine.active { height: 52px; opacity: 1; transform: translateY(-3px); box-shadow: 0 0 0 2px var(--accent); z-index: 2; }
+
+  /* View 2: Estantería Digital Viva */
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted); transition: all 0.15s;
+  }
+  .chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .bookcase-layout { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
+  @media (min-width: 960px) { .bookcase-layout { grid-template-columns: 1.75fr 1fr; } }
+  .bookcase {
+    background: linear-gradient(180deg, var(--walnut-dark), #140e0a);
+    border: 8px solid var(--walnut); border-radius: 10px; padding: 14px;
+    box-shadow: var(--shadow), inset 0 12px 28px rgba(0,0,0,0.55);
+  }
+  .shelf-row-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); margin: 2px 0 8px;
+  }
+  .shelf-track {
+    display: flex; align-items: flex-end; gap: 3px; min-height: 158px; padding: 12px 10px 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.08));
+    border-bottom: 12px solid var(--walnut-hi); border-radius: 4px;
+    overflow-x: auto; margin-bottom: 18px;
+  }
+  .shelf-track:last-child { margin-bottom: 0; }
+  .shelf-track.drag-over { outline: 2px dashed var(--accent); outline-offset: -4px; }
+  .spine {
+    position: relative; height: 142px; border-radius: 3px 3px 0 0;
+    border-left: 1px solid rgba(255,255,255,0.16); border-right: 1px solid rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    cursor: grab; transition: transform 0.18s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: inset -3px 0 6px rgba(0,0,0,0.28);
+  }
+  .spine.w1 { width: 22px; }
+  .spine.w2 { width: 34px; }
+  .spine.w3 { width: 46px; }
+  .spine:hover { transform: translateY(-6px); z-index: 3; }
+  .spine.selected { transform: translateY(-10px) scale(1.03); z-index: 5; box-shadow: 0 0 0 2px var(--accent), 0 12px 24px rgba(0,0,0,0.6); }
+  .spine.dimmed { opacity: 0.24; }
+  .spine.in-rotation { outline: 2px dashed var(--accent); outline-offset: -3px; opacity: 0.55; }
+  .spine-text {
+    writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--font-sans);
+    font-size: 9.5px; font-weight: 500; letter-spacing: 0.03em; max-height: 126px; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis; padding: 2px 0; pointer-events: none;
+  }
+  .preview-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; position: sticky; top: 76px;
+  }
+  .panel-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  .panel-title {
+    font-family: var(--font-serif); font-weight: 500; font-variation-settings: "SOFT" 60;
+    font-size: 1.25rem; margin-bottom: 6px;
+  }
+
+  /* Search View */
+  .search-bar {
+    display: flex; align-items: center; gap: 10px; background: var(--surface);
+    border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px;
+  }
+  .search-bar input { flex: 1; background: none; border: none; outline: none; font-size: 15px; color: var(--ink); }
+  .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  select.field, input.field, textarea.field {
+    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--ink); outline: none;
+  }
+  select.field:focus, input.field:focus, textarea.field:focus { border-color: var(--accent); }
+  .result-list { display: flex; flex-direction: column; }
+  .result-row {
+    display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center;
+    padding: 11px 6px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s;
+  }
+  .result-row:hover { background: var(--surface); border-radius: 8px; }
+  .slot-bar { display: flex; align-items: center; gap: 2px; height: 14px; margin-top: 8px; }
+  .slot-tick { flex: 1; height: 6px; background: var(--border-strong); border-radius: 2px; }
+  .slot-tick.active { height: 14px; background: var(--accent); }
+
+  /* Stats & Archive */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .kpi-val { font-family: var(--font-serif); font-size: 1.75rem; font-weight: 500; color: var(--accent); }
+  .kpi-label { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 4px; }
+  .bar-row { display: grid; grid-template-columns: 110px 1fr 34px; gap: 8px; align-items: center; margin-bottom: 7px; font-size: 12px; }
+  .bar-track { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 780px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+  /* Modal / Detail Sheet */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.68); backdrop-filter: blur(4px);
+    display: none; align-items: flex-end; justify-content: center; padding: 0;
+  }
+  .modal-backdrop.open { display: flex; }
+  @media (min-width: 720px) { .modal-backdrop { align-items: center; padding: 20px; } }
+  .modal-sheet {
+    width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 18px 18px 0 0; padding: 20px; box-shadow: var(--shadow);
+  }
+  @media (min-width: 720px) { .modal-sheet { border-radius: 18px; } }
+  .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--border); margin: 16px 0 14px; }
+  .tab-btn {
+    padding: 8px 2px; font-size: 14px; font-weight: 500; color: var(--ink-dim);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab-btn.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .spec-grid { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; font-size: 13px; }
+  .spec-label { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-dim); text-transform: uppercase; align-self: center; }
+  .track-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; background: var(--surface-2); border-radius: 8px; margin-bottom: 6px; font-size: 13px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(20px);
+    background: var(--surface-3); color: var(--ink); border: 1px solid var(--accent);
+    padding: 10px 16px; border-radius: 999px; font-size: 13px; z-index: 90;
+    opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: var(--shadow);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>Archivo de Vinilos</h1>
+    <span class="brand-pill" id="headerStats">48 LPs · 61 discos</span>
+  </div>
+  <div class="top-nav" role="tablist">
+    <button class="active" data-view="explore">Explorar</button>
+    <button data-view="shelf">Estantería</button>
+    <button data-view="search">Buscar</button>
+    <button data-view="archive">Archivo</button>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" id="themeToggle" title="Cambiar modo oscuro/claro" aria-label="Cambiar tema">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- VIEW 1: EXPLORAR (SWIPE) -->
+  <section id="view-explore" class="view active">
+    <div class="swipe-stage">
+      <div class="carousel-shell" id="carouselShell">
+        <button class="swipe-arrow prev" id="swipePrev" aria-label="Anterior">&#8592;</button>
+        <div id="carouselCards" style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+        <button class="swipe-arrow next" id="swipeNext" aria-label="Siguiente">&#8594;</button>
+      </div>
+      <div class="swipe-meta" id="swipeMeta"></div>
+      <div class="mini-shelf-wrap">
+        <div class="mini-shelf" id="miniShelf"></div>
+      </div>
+      <p class="mono" style="font-size:11.5px;color:var(--ink-dim);text-align:center;">
+        Desliza o usa ← → · Toca la portada para asomar el vinilo · Orden inicial provisional
+      </p>
+    </div>
+  </section>
+
+  <!-- VIEW 2: ESTANTERÍA DIGITAL -->
+  <section id="view-shelf" class="view">
+    <div class="toolbar">
+      <div class="chip-group">
+        <button class="chip active" data-color="cover">Color portada</button>
+        <button class="chip" data-color="cond">Condición vinilo</button>
+        <button class="chip" data-color="rev">Pendientes revisión</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" id="btnRotationDrawer">En rotación (<span id="rotCount">0</span>)</button>
+        <button class="btn btn-sm btn-primary" id="btnOrderAssistant">Asistente de Orden</button>
+      </div>
+    </div>
+
+    <div class="bookcase-layout">
+      <div class="bookcase">
+        <div class="shelf-row-label">
+          <span>ESTANTE SUPERIOR</span>
+          <span id="supCount">0 LPs</span>
+        </div>
+        <div class="shelf-track" id="shelfSuperior" data-shelf="Superior"></div>
+
+        <div class="shelf-row-label">
+          <span>ESTANTE INFERIOR</span>
+          <span id="infCount">0 LPs</span>
+        </div>
+        <div class="shelf-track" id="shelfInferior" data-shelf="Inferior"></div>
+      </div>
+
+      <aside class="preview-panel" id="shelfPreview"></aside>
+    </div>
+  </section>
+
+  <!-- VIEW 3: BUSCAR -->
+  <section id="view-search" class="view">
+    <div class="search-bar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink-dim)"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="searchInput" placeholder="Buscar artista, álbum, sello, catálogo, nota o canción...">
+      <button class="btn btn-sm" id="clearSearch">Limpiar</button>
+    </div>
+    <div class="chip-group" style="margin-bottom:10px;" id="quickFilters">
+      <button class="chip active" data-qf="all">Todos</button>
+      <button class="chip" data-qf="Superior">Superior</button>
+      <button class="chip" data-qf="Inferior">Inferior</button>
+      <button class="chip" data-qf="rev">Revisar dato</button>
+      <button class="chip" data-qf="fav">Favoritos</button>
+      <button class="chip" data-qf="tracks">Con canciones ★</button>
+      <button class="chip" data-qf="multi">2-LP / 3-LP</button>
+      <button class="chip" data-qf="rot">En rotación</button>
+    </div>
+    <div class="filter-grid">
+      <select class="field" id="fGenre"><option value="">Todos los géneros</option></select>
+      <select class="field" id="fDecade"><option value="">Todas las décadas</option></select>
+      <select class="field" id="fCountry"><option value="">Todos los países</option></select>
+      <select class="field" id="fCondV"><option value="">Condición vinilo</option></select>
+    </div>
+    <div class="panel-card" style="padding:10px 14px;">
+      <div class="mono" style="font-size:12px;color:var(--ink-muted);margin-bottom:6px;" id="searchCount">48 resultados</div>
+      <div class="result-list" id="searchResults"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: ARCHIVO -->
+  <section id="view-archive" class="view">
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <p style="font-size:12px;color:var(--ink-dim);margin:-6px 0 16px;">
+      Nota: las calificaciones <strong>M</strong> heredadas del CSV previo pueden requerir recalibración bajo criterios estrictos Goldmine/Discogs en caso de venta. Las posiciones iniciales Superior/Inferior son provisionales hasta sincronizar el orden exacto del mueble desde Drive.
+    </p>
+
+    <div class="grid-2">
+      <div class="panel-card">
+        <div class="panel-title">Condición Vinilo</div>
+        <div id="chartCond"></div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-title">Década de lanzamiento</div>
+        <div id="chartDecade"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel-card">
+        <div class="panel-title">Sugerencias para ampliar</div>
+        <div id="suggestionsList"></div>
+      </div>
+      <div class="panel-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="panel-title" style="margin:0;">Wishlist</div>
+          <button class="btn btn-sm" id="btnAddWish">+ Añadir deseo</button>
+        </div>
+        <div id="wishlistList"></div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">Tiendas de referencia (Barcelona y Online)</div>
+      <div class="grid-2" id="shopsGrid" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-title">Exportación, importación y respaldo</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        <button class="btn btn-primary btn-sm" id="btnExpCsvWork">Exportar CSV Trabajo (Excel ES)</button>
+        <button class="btn btn-sm" id="btnExpCsvDiscogs">Exportar CSV Discogs</button>
+        <button class="btn btn-sm" id="btnExpJson">Respaldo JSON</button>
+        <label class="btn btn-sm" style="cursor:pointer;">
+          Importar JSON / CSV
+          <input type="file" id="importFile" accept=".json,.csv" hidden>
+        </label>
+        <button class="btn btn-sm" id="btnResetData" style="color:var(--terra);border-color:rgba(196,122,97,0.4);">Restaurar datos iniciales</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Floating + Button -->
+<button class="fab-add" id="fabAdd" title="Añadir LP nuevo" aria-label="Añadir LP nuevo">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<nav class="bottom-nav">
+  <button class="active" data-view="explore">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+    Explorar
+  </button>
+  <button data-view="shelf">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M4 12h16M6 5v7M10 5v7M14 5v7M18 5v7M7 12v7M12 12v7M17 12v7"/></svg>
+    Estantería
+  </button>
+  <button data-view="search">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    Buscar
+  </button>
+  <button data-view="archive">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v4H3zM5 7v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7M10 12h4"/></svg>
+    Archivo
+  </button>
+</nav>
+
+<!-- MODAL: FICHA DE DETALLE -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal-sheet" id="detailContent"></div>
+</div>
+
+<!-- MODAL: AÑADIR LP (+ CÁMARA / GALERÍA) -->
+<div class="modal-backdrop" id="addModal">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 class="panel-title" style="margin:0;">Añadir vinilo nuevo</h2>
+      <button class="icon-btn" onclick="closeModal('addModal')">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+      <label class="btn btn-primary" style="cursor:pointer;">
+        📷 Cámara
+        <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+      </label>
+      <label class="btn" style="cursor:pointer;">
+        🖼️ Biblioteca
+        <input type="file" id="galInput" accept="image/*" hidden>
+      </label>
+    </div>
+    <div id="addPhotoPreview" style="display:none;margin-bottom:12px;text-align:center;">
+      <img id="addPhotoImg" style="max-height:170px;border-radius:8px;border:1px solid var(--border);">
+      <p class="mono" style="font-size:11px;color:var(--ink-dim);margin-top:4px;">Foto guardada localmente como portada</p>
+    </div>
+    <form id="addForm" style="display:grid;gap:8px;">
+      <div class="grid-2" style="gap:8px;">
+        <input class="field" name="artista" placeholder="Artista *" required>
+        <input class="field" name="album" placeholder="Álbum *" required>
+      </div>
+      <div class="grid-2" style="gap:8px;">
+        <input class="field" name="lanz" type="number" placeholder="Año lanzamiento">
+        <input class="field" name="ed" placeholder="Año edición">
+      </div>
+      <div class="grid-2" style="gap:8px;">
+        <input class="field" name="cat" placeholder="Nº Catálogo">
+        <input class="field" name="sello" placeholder="Sello discográfico">
+      </div>
+      <div class="grid-2" style="gap:8px;">
+        <input class="field" name="pais" placeholder="País edición">
+        <input class="field" name="gen" placeholder="Género">
+      </div>
+      <div class="grid-2" style="gap:8px;">
+        <select class="field" name="discos">
+          <option value="1">1-LP</option><option value="2">2-LP</option><option value="3">3-LP</option>
+        </select>
+        <select class="field" name="est">
+          <option value="Superior">Estante Superior</option><option value="Inferior">Estante Inferior</option>
+        </select>
+      </div>
+      <div class="grid-2" style="gap:8px;">
+        <select class="field" name="v">
+          <option value="Not Graded">Vinilo: Not Graded</option><option>M</option><option>NM</option><option>VG+</option><option>VG</option><option>G+</option><option>G</option>
+        </select>
+        <select class="field" name="f">
+          <option value="Not Graded">Funda: Not Graded</option><option>M</option><option>NM</option><option>VG+</option><option>VG</option><option>G+</option><option>G</option>
+        </select>
+      </div>
+      <input class="field" name="ot" placeholder="Otros / Extras (poster, vinilo de color...)">
+      <button type="submit" class="btn btn-primary" style="margin-top:6px;">Guardar en el mueble</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: ASISTENTE DE ORDEN -->
+<div class="modal-backdrop" id="orderModal">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 class="panel-title" style="margin:0;">Asistente de Orden</h2>
+      <button class="icon-btn" onclick="closeModal('orderModal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--ink-muted);margin-bottom:12px;">
+      Revisa si algún artista tiene su discografía fuera de orden cronológico (usando Año de Lanzamiento original) o previsualiza distintos sistemas de organización antes de aplicar cambios.
+    </p>
+    <div id="discoAlerts" class="panel-card" style="background:var(--surface-2);"></div>
+    <div class="panel-title" style="font-size:1.05rem;margin-top:12px;">Probar criterio de orden general</div>
+    <div style="display:grid;gap:8px;margin-top:8px;">
+      <button class="btn" style="justify-content:space-between;" onclick="applyPresetOrder('genre-chrono')"><span><strong>Género → Cronológico</strong> (tu estilo híbrido)</span><span>Aplicar</span></button>
+      <button class="btn" style="justify-content:space-between;" onclick="applyPresetOrder('alpha-chrono')"><span><strong>Artista A–Z → Año</strong> (estándar tienda)</span><span>Aplicar</span></button>
+      <button class="btn" style="justify-content:space-between;" onclick="applyPresetOrder('genre-alpha')"><span><strong>Género → Artista A–Z</strong></span><span>Aplicar</span></button>
+      <button class="btn" style="justify-content:space-between;" onclick="applyPresetOrder('chrono')"><span><strong>Cronológico puro</strong> (línea de tiempo)</span><span>Aplicar</span></button>
+      <button class="btn" style="justify-content:space-between;" onclick="applyPresetOrder('label')"><span><strong>Por sello discográfico</strong></span><span>Aplicar</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EN ROTACIÓN -->
+<div class="modal-backdrop" id="rotModal">
+  <div class="modal-sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 class="panel-title" style="margin:0;">Discos en rotación</h2>
+      <button class="icon-btn" onclick="closeModal('rotModal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--ink-muted);margin-bottom:12px;">
+      Cuando sacas varios vinilos para escuchar, su hueco original queda guardado para que sepas exactamente dónde devolverlos.
+    </p>
+    <div id="rotList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const INITIAL_DATA = [{"id": 1, "artista": "Elvis Presley", "album": "Madison Square Garden", "lanz": 1972, "ed": "1972", "cat": "443045", "sello": "RCA", "pais": "France", "discos": 1, "v": "G", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock 'n' Roll / R&B", "ot": "", "rev": "Confirmado", "est": "Superior", "c1": "#283044", "c2": "#D4A359"}, {"id": 2, "artista": "Fats Domino", "album": "Blueberry Hills", "lanz": 1956, "ed": "2018", "cat": "3352616", "sello": "Wagram", "pais": "France", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock 'n' Roll / R&B", "ot": "Verificar si es Blueberry Hill", "rev": "Revisar dato", "est": "Superior", "c1": "#2D3F5E", "c2": "#D8B16F"}, {"id": 3, "artista": "The Beatles", "album": "Revolver", "lanz": 1966, "ed": "1966", "cat": "PCS 7009", "sello": "EMI Parlophone", "pais": "UK", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "", "rev": "Confirmado", "est": "Superior", "c1": "#E8E4DC", "c2": "#1E1D1B"}, {"id": 4, "artista": "The Beatles", "album": "Sgt. Pepper's Lonely Hearts Club Band", "lanz": 1967, "ed": "2017", "cat": "PCS 7027", "sello": "EMI Parlophone", "pais": "Europe", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "Libros", "rev": "Confirmado", "est": "Superior", "c1": "#8F3438", "c2": "#D9A74A"}, {"id": 5, "artista": "The Beatles", "album": "Magical Mystery Tour", "lanz": 1967, "ed": "1967", "cat": "PCTC 255", "sello": "EMI Parlophone", "pais": "UK", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "Libro y Comic", "rev": "Confirmado", "est": "Superior", "c1": "#2E5B88", "c2": "#DFC048"}, {"id": 6, "artista": "The Beatles", "album": "The Beatles (White Album)", "lanz": 1968, "ed": "1968", "cat": "1C172-04173", "sello": "Apple Records", "pais": "Germany", "discos": 2, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "Nº114507, Fotos y Poster", "rev": "Confirmado", "est": "Superior", "c1": "#E9E6DF", "c2": "#3A3835"}, {"id": 7, "artista": "The Beatles", "album": "Yellow Submarine", "lanz": 1968, "ed": "2009", "cat": "94638246718", "sello": "Apple Records", "pais": "Europe", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "Es de la Blanca, Sleeve de Yellow Submarine; Verificar nota 'Es de la Blanca'", "rev": "Revisar dato", "est": "Superior", "c1": "#C9A634", "c2": "#2C5C72"}, {"id": 8, "artista": "The Beatles", "album": "Let It Be", "lanz": 1970, "ed": "1976", "cat": "1C072-04433Y", "sello": "Apple Records", "pais": "Germany", "discos": 1, "v": "NM", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "No remasterizado", "rev": "Confirmado", "est": "Superior", "c1": "#232326", "c2": "#A13A3A"}, {"id": 9, "artista": "The Beatles", "album": "1967-1970", "lanz": 1973, "ed": "1973", "cat": "J162-05.309", "sello": "Apple Records", "pais": "Spain", "discos": 2, "v": "G", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "sleeve con letras", "rev": "Confirmado", "est": "Superior", "c1": "#27496D", "c2": "#B6D0E2"}, {"id": 10, "artista": "John Lennon / Plastic Ono Band", "album": "Shaved Fish", "lanz": 1975, "ed": "1975", "cat": "SW-3421", "sello": "Capitol", "pais": "Canada", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "", "rev": "Confirmado", "est": "Superior", "c1": "#8E4F3D", "c2": "#D8B888"}, {"id": 11, "artista": "Paul McCartney", "album": "McCartney II", "lanz": 1980, "ed": "1980", "cat": "2C070-63.812", "sello": "EMI Parlophone", "pais": "France", "discos": 1, "v": "G", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "Sleeve foto y letras", "rev": "Confirmado", "est": "Superior", "c1": "#D8D2C6", "c2": "#2B2B2B"}, {"id": 12, "artista": "Ringo Starr", "album": "Blast From Your Past", "lanz": 1975, "ed": "1975", "cat": "SW-3422", "sello": "Apple Records", "pais": "US", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "sleeve con letras", "rev": "Confirmado", "est": "Superior", "c1": "#3A4E61", "c2": "#C8A96E"}, {"id": 13, "artista": "George Harrison", "album": "Goddess of Fortune", "lanz": 1973, "ed": "1975", "cat": "RPI 103", "sello": "Parampara Productions", "pais": "France", "discos": 1, "v": "NM", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Pop Rock", "ot": "Hoja Informativa; Verificar acreditación exacta en galleta", "rev": "Revisar dato", "est": "Superior", "c1": "#7F4F3C", "c2": "#D6B06C"}, {"id": 14, "artista": "Rolling Stones", "album": "Let It Bleed", "lanz": 1969, "ed": "1974", "cat": "NPS-4", "sello": "London Records", "pais": "US", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Blues Rock", "ot": "", "rev": "Confirmado", "est": "Superior", "c1": "#6E3E3B", "c2": "#D5B58A"}, {"id": 15, "artista": "Rolling Stones", "album": "Beggars Banquet", "lanz": 1968, "ed": "2002", "cat": "9539-1", "sello": "Decca", "pais": "Europe", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Blues Rock", "ot": "Caratula original", "rev": "Confirmado", "est": "Superior", "c1": "#DFD9CE", "c2": "#3D3730"}, {"id": 16, "artista": "Rolling Stones", "album": "Exile On Main St.", "lanz": 1972, "ed": "2018", "cat": "COC 69100", "sello": "Rolling Stones Records", "pais": "Netherlands", "discos": 2, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Blues Rock", "ot": "Sleeve con Fotos y Letras, 180g", "rev": "Confirmado", "est": "Superior", "c1": "#2C2A29", "c2": "#A88A65"}, {"id": 17, "artista": "Rolling Stones", "album": "Goat's Head Soup", "lanz": 1973, "ed": "1973", "cat": "COC 59101", "sello": "Rolling Stones Records", "pais": "UK", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Blues Rock", "ot": "Imagenes, una de Cabeza de Cabra en una Sopa; Verificar grafía Goats Head Soup", "rev": "Revisar dato", "est": "Superior", "c1": "#4A352A", "c2": "#C9A472"}, {"id": 18, "artista": "Rolling Stones", "album": "It's Only Rock'n Roll", "lanz": 1974, "ed": "1988", "cat": "CBS 450202 1", "sello": "Rolling Stones Records", "pais": "Netherlands", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Rock / Blues Rock", "ot": "Sleeve con Fotos y Letras", "rev": "Confirmado", "est": "Superior", "c1": "#2B3A4E", "c2": "#B44B42"}, {"id": 19, "artista": "Big Brother And The Holding Company", "album": "Cheap Thrills", "lanz": 1968, "ed": "1968", "cat": "SBPG 63392", "sello": "CBS", "pais": "UK", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Blues Rock", "ot": "Foto Janis Joplin; Corregido artista/álbum (con Janis Joplin)", "rev": "Confirmado", "est": "Superior", "c1": "#C79C4A", "c2": "#3D2E42"}, {"id": 20, "artista": "Jimi Hendrix", "album": "Are You Experienced", "lanz": 1967, "ed": "2010", "cat": "MOVLP077", "sello": "Music on Vinyl", "pais": "Europe", "discos": 2, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Blues Rock", "ot": "", "rev": "Confirmado", "est": "Superior", "c1": "#633A63", "c2": "#D4B44A"}, {"id": 21, "artista": "Jimi Hendrix", "album": "Electric Ladyland", "lanz": 1968, "ed": "1968", "cat": "613008", "sello": "Track Record", "pais": "UK", "discos": 2, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Blues Rock", "ot": "Primera portada", "rev": "Confirmado", "est": "Superior", "c1": "#30222E", "c2": "#B55B3E"}, {"id": 22, "artista": "Bobak, Jons, Malone", "album": "Motherlight", "lanz": 1969, "ed": "2021", "cat": "BT 5009P", "sello": "Blue Town", "pais": "UK", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock", "ot": "Vinilo color perla, 180gramos; Corregido artista/álbum", "rev": "Confirmado", "est": "Superior", "c1": "#364B52", "c2": "#CFD4CE"}, {"id": 23, "artista": "Bob Dylan", "album": "Desire", "lanz": 1976, "ed": "1975", "cat": "CBS 86003", "sello": "CBS", "pais": "Netherlands", "discos": 1, "v": "G", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "Sleeve con Fotos y Letras; Año edición (1975) anterior a lanzamiento (1976)", "rev": "Revisar dato", "est": "Superior", "c1": "#5A3E36", "c2": "#C89B6E"}, {"id": 44, "artista": "Nat \"King\" Cole", "album": "St. Louis Blues", "lanz": 1958, "ed": "?", "cat": "MFP 1277", "sello": "Music for Pleasure (MFP)", "pais": "UK", "discos": 1, "v": "Not Graded", "f": "Not Graded", "orig": "Visual foto (provisional)", "nc": "Solo foto de galleta (cara 2) con flash; falta foto de funda y revisión en mano.", "gen": "Vocal Jazz / Blues", "ot": "Orquesta dir. Nelson Riddle; Stereo; Paul Hamlyn / EMI; Made in Great Britain; P 1958 (probable reedición MFP posterior); BIEM/NCB/Mecolico.", "rev": "Revisar dato", "est": "Superior", "c1": "#7C2B2D", "c2": "#D8C4A0"}, {"id": 24, "artista": "Bob Dylan", "album": "Slow Train Coming", "lanz": 1979, "ed": "1979", "cat": "CBS 86095", "sello": "CBS", "pais": "Netherlands", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "Sleeve con Imagenes", "rev": "Confirmado", "est": "Inferior", "c1": "#353B45", "c2": "#D6A146"}, {"id": 25, "artista": "Bob Dylan", "album": "Shot of Love", "lanz": 1981, "ed": "1981", "cat": "S 85178", "sello": "CBS", "pais": "Spain", "discos": 1, "v": "G", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#613A54", "c2": "#E2C87B"}, {"id": 26, "artista": "Dylan & The Dead", "album": "Dylan & The Dead", "lanz": 1989, "ed": "2018", "cat": "19075823171", "sello": "Columbia", "pais": "Europe", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Folk Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#3E4F3E", "c2": "#D1A054"}, {"id": 27, "artista": "Grateful Dead", "album": "Workingman's Dead", "lanz": 1970, "ed": "1981", "cat": "K46049", "sello": "Warner Bros. Records", "pais": "Germany", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Folk Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#5C4938", "c2": "#C6B092"}, {"id": 28, "artista": "Grateful Dead", "album": "American Beauty", "lanz": 1971, "ed": "1970?", "cat": "K46074", "sello": "Warner Bros. Records", "pais": "Germany", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Folk Rock", "ot": "Confirmar año lanzamiento (1970) y edición", "rev": "Revisar dato", "est": "Inferior", "c1": "#3A2D28", "c2": "#B84A39"}, {"id": 29, "artista": "Grateful Dead", "album": "Europe '72", "lanz": 1972, "ed": "2022", "cat": "R1 2668", "sello": "Warner Bros. Records", "pais": "Czech Republic", "discos": 3, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Folk Rock", "ot": "50th Anniversary Edition, 180gr, fotos, álbumes", "rev": "Confirmado", "est": "Inferior", "c1": "#4A6B82", "c2": "#D4A857"}, {"id": 30, "artista": "Jerry Garcia", "album": "Garcia", "lanz": 1974, "ed": "1974", "cat": "RX-102", "sello": "United Artists Records", "pais": "US", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Psychedelic Rock / Folk Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#2A2A2D", "c2": "#D8D4CC"}, {"id": 31, "artista": "The Velvet Underground", "album": "Loaded", "lanz": 1970, "ed": "2023", "cat": "RCD1 9034", "sello": "Cotillion", "pais": "Germany", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Art Rock / Garage Rock", "ot": "Vinilo Transparente; Sello corregido (antes 'Coltilion')", "rev": "Confirmado", "est": "Inferior", "c1": "#C8B5A0", "c2": "#7B3430"}, {"id": 32, "artista": "Woodstock", "album": "Two", "lanz": 1970, "ed": "1970", "cat": "K 60002", "sello": "Atlantic", "pais": "UK", "discos": 2, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Classic Rock / Live", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#5E4F39", "c2": "#C9B382"}, {"id": 33, "artista": "Joan Baez", "album": "Benditos Sean...", "lanz": 1971, "ed": "1971", "cat": "HVAS 471-19", "sello": "Hispavox", "pais": "Spain", "discos": 2, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#49523D", "c2": "#C9B98A"}, {"id": 34, "artista": "Graham Nash", "album": "Songs For Beginners", "lanz": 1971, "ed": "1971", "cat": "40.237", "sello": "Atlantic", "pais": "France", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#5C5248", "c2": "#C59A5F"}, {"id": 35, "artista": "Crosby, Stills & Nash", "album": "CSN", "lanz": 1977, "ed": "1977", "cat": "50.369", "sello": "Atlantic", "pais": "France", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#665E51", "c2": "#D8CBB8"}, {"id": 36, "artista": "Donovan", "album": "Donovan", "lanz": 1971, "ed": "1971", "cat": "DP.03", "sello": "PRT", "pais": "France", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Folk Rock / Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#44554B", "c2": "#C9AE76"}, {"id": 37, "artista": "Pink Floyd", "album": "Meddle", "lanz": 1971, "ed": "1971", "cat": "SHVL 795", "sello": "Harvest", "pais": "France", "discos": 1, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "", "rev": "Confirmado", "est": "Inferior", "c1": "#2D5F66", "c2": "#9AB4AC"}, {"id": 38, "artista": "Pink Floyd", "album": "Dark Side of The Moon", "lanz": 1973, "ed": "2016", "cat": "PFRLP8", "sello": "Pink Floyd Records", "pais": "Europe", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "Poster y Stickers", "rev": "Confirmado", "est": "Inferior", "c1": "#19191B", "c2": "#D4A359"}, {"id": 39, "artista": "Pink Floyd", "album": "Dark Side of The Moon 50, Live at Wembley 1974", "lanz": 2023, "ed": "2023", "cat": "PFR50LP2", "sello": "Pink Floyd Records", "pais": "Netherlands", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "Posters, edicion 50 aniversario", "rev": "Confirmado", "est": "Inferior", "c1": "#1C2430", "c2": "#7BA0C4"}, {"id": 40, "artista": "Pink Floyd", "album": "Wish You Were Here", "lanz": 1975, "ed": "2016", "cat": "PFRLP9", "sello": "Pink Floyd Records", "pais": "Europe", "discos": 1, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "Bolsa Plastica con Logo", "rev": "Confirmado", "est": "Inferior", "c1": "#242426", "c2": "#9B8765"}, {"id": 41, "artista": "Pink Floyd", "album": "Animals", "lanz": 1977, "ed": "1977", "cat": "6698434", "sello": "EMI", "pais": "Spain", "discos": 1, "v": "G", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "Confirmar Nº catálogo español (6698434)", "rev": "Revisar dato", "est": "Inferior", "c1": "#4A332A", "c2": "#B57452"}, {"id": 42, "artista": "Pink Floyd", "album": "The Wall", "lanz": 1979, "ed": "1979", "cat": "IA158-63411", "sello": "Harvest", "pais": "Netherlands", "discos": 2, "v": "VG", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "Portada Original", "rev": "Confirmado", "est": "Inferior", "c1": "#DDD9D0", "c2": "#33312E"}, {"id": 43, "artista": "Pink Floyd", "album": "Pompeii", "lanz": 1971, "ed": "2021", "cat": "50K71CCNR", "sello": "Sonic Temple", "pais": "Por confirmar", "discos": 2, "v": "M", "f": "Not Graded", "orig": "CSV previo", "nc": "", "gen": "Progressive Rock / Psychedelic Rock", "ot": "Portada Original Vinilo Verde y Vinilo Morado; Posible edición no oficial (solo Colección en Discogs); confirmar país", "rev": "Revisar dato", "est": "Inferior", "c1": "#2B4D3E", "c2": "#7A4E7E"}, {"id": 45, "artista": "The Allman Brothers Band", "album": "Idlewild South", "lanz": 1970, "ed": "2016?", "cat": "00602547813237", "sello": "Mercury Records", "pais": "Por confirmar", "discos": 1, "v": "Not Graded", "f": "VG+", "orig": "Visual foto (provisional)", "nc": "Funda (solo frente en bolsa): muy limpia, sin ring wear; pendiente dorso/lomo. Vinilo: reflejo y motas bajo flash.", "gen": "Southern Rock / Blues Rock", "ot": "Etiqueta crema Mercury; 33 1/3 RPM; cara II fotografiada; falta cara I y runout.", "rev": "Revisar dato", "est": "Inferior", "c1": "#5A5248", "c2": "#C6BFA8"}, {"id": 46, "artista": "The Allman Brothers Band", "album": "At Fillmore East", "lanz": 1971, "ed": "2016?", "cat": "00602547813275", "sello": "Mercury Records", "pais": "Por confirmar", "discos": 2, "v": "Not Graded", "f": "VG+", "orig": "Visual foto (provisional)", "nc": "Funda (solo frente en bolsa): muy limpia sin ring wear ni roturas; pendiente dorso, lomo y gatefold. Vinilos: faltan caras II y III.", "gen": "Southern Rock / Blues Rock", "ot": "Etiqueta crema Mercury (UMG); P/C 2016; LP01 A: 00602547813275, LP02 D: 00602547813305?; confirmar país.", "rev": "Revisar dato", "est": "Inferior", "c1": "#2B2825", "c2": "#C2A880"}, {"id": 47, "artista": "The Allman Brothers Band", "album": "Eat A Peach", "lanz": 1972, "ed": "1972?", "cat": "2CP 0102", "sello": "Capricorn Records", "pais": "US", "discos": 2, "v": "Not Graded", "f": "VG", "orig": "Visual foto (provisional)", "nc": "Funda (solo frente en bolsa): desgaste vintage (oscurecimiento superior, mancha marrón borde derecho, leve roce cantos); rango G+ a VG pendiente dorso/interior. Vinilos: polvo fino y reflejo fuerte en cara III.", "gen": "Southern Rock / Blues Rock", "ot": "Etiqueta mármol Capricorn; matrices galleta (S40127) y (S40129); Manufactured by Warner Bros./Made in U.S.A.; prod. Tom Dowd; P 1972.", "rev": "Revisar dato", "est": "Inferior", "c1": "#C9B39E", "c2": "#B85A3F"}, {"id": 48, "artista": "Santana", "album": "Welcome", "lanz": 1973, "ed": "1973?", "cat": "69040-1", "sello": "CBS", "pais": "Por confirmar", "discos": 1, "v": "Not Graded", "f": "Not Graded", "orig": "Visual foto (provisional)", "nc": "Solo foto de contraportada/encarte en Drive (20261220_195455.jpg); falta revisar vinilo y portada en mano.", "gen": "Latin Rock / Jazz Fusion", "ot": "Pistas visibles: Going Home, Love Devotion Surrender, Samba De Sausalito, When I Lock Into Your Eyes, Yours Is The Light; referencia secundaria 968040-1.", "rev": "Revisar dato", "est": "Inferior", "c1": "#2C4A3E", "c2": "#D4A359"}];
+const CURATED_NOTES = {"46": "Grabado en directo los días 12 y 13 de marzo de 1971 en Nueva York y publicado en julio de 1971. La célebre portada de Jim Marshall no se tomó en Nueva York, sino meses después frente a un muro de ladrillo junto a los estudios Capricorn en Macon (Georgia); según la biografía Skydog, las risas surgieron por lo que Duane Allman (segundo por la izquierda) escondía entre las manos. En la contraportada aparecen los roadies —con la foto de uno de ellos, Lyndon, superpuesta porque esperaba juicio en prisión—.", "47": "Publicado en febrero de 1972 como homenaje a Duane Allman tras su accidente mortal de moto en octubre de 1971. Combina directos de 1971 con tomas de estudio. El título procede de una frase de Duane en entrevista ('Every time I'm in Georgia, I eat a peach for peace') y no del mito urbano de que chocara contra un camión de melocotones. Arte de W. David Powell y J. F. Holmes (Wonder Graphics).", "45": "Segundo álbum de estudio (1970), bautizado por la cabaña en Macon (Georgia) donde la banda ensayaba y componía antes de despegar con At Fillmore East.", "6": "Publicado en 1968 como doble LP. El diseño minimalista blanco fue concebido por Richard Hamilton como respuesta al abigarramiento de Sgt. Pepper's, proponiendo numerar cada ejemplar de una tirada masiva. Tu ejemplar conserva la numeración Nº114507, fotos y póster.", "21": "Doble álbum de 1968 (prensado UK en Track Record 613008/9). La primera edición británica se fabricó con caras acopladas en secuencia automática (A/D y B/C), carpeta desplegable y retrato de Hendrix fotografiado por David Montgomery.", "44": "Álbum de Nat 'King' Cole con orquesta dirigida por Nelson Riddle (P 1958). La galleta fotografiada corresponde al sello británico económico Music for Pleasure (Paul Hamlyn / EMI), cuyas reediciones suelen conservar la fecha P original aunque el prensado sea posterior.", "15": "Tu registro conserva el catálogo 9539-1 (tomado de tu hoja original de Drive) con la nota 'Carátula original'.", "7": "Incluye tu observación 'Es de la Blanca, Sleeve de Yellow Submarine', pendiente de confirmar en mano si el vinilo dentro corresponde a otro álbum o prensado blanco.", "43": "Figura como doble LP en vinilo verde y morado (50K71CCNR). Posible edición no oficial: Discogs suele permitirlas en tu Colección personal pero no en el Marketplace de venta.", "31": "Prensado en vinilo transparente (RCD1 9034, 2023); el nombre del sello se normalizó a Cotillion.", "22": "Obra de 1969 del trío Bobak, Jons, Malone (en tu hoja original figuraban artista y álbum invertidos). Tu reedición BT 5009P (2021) viene en vinilo color perla de 180 g.", "19": "Segundo álbum de Big Brother And The Holding Company con Janis Joplin (1968). En la hoja original aparecía invertido entre artista y álbum.", "48": "Publicado en 1973 (CBS 69040-1). El registro procede del volcado de Drive (foto 20261220_195455.jpg, con pistas como 'Going Home', 'Love, Devotion Surrender' y 'Samba De Sausalito'); pendiente de confirmar prensado exacto y estado del vinilo en mano."};
+const SUGGESTIONS = [{"artista": "The Allman Brothers Band", "album": "Brothers and Sisters", "lanz": 1973, "gen": "Southern Rock / Blues Rock", "motivo": "Continuación natural tras Eat A Peach"}, {"artista": "Pink Floyd", "album": "Atom Heart Mother", "lanz": 1970, "gen": "Progressive Rock / Psychedelic Rock", "motivo": "Completa la transición entre la psicodelia y Meddle"}, {"artista": "The Rolling Stones", "album": "Sticky Fingers", "lanz": 1971, "gen": "Rock / Blues Rock", "motivo": "Eslabón perdido entre Let It Bleed y Exile On Main St."}, {"artista": "The Beatles", "album": "Abbey Road", "lanz": 1969, "gen": "Rock / Pop Rock", "motivo": "Fundamental entre el White Album y Let It Be"}, {"artista": "The Beatles", "album": "Rubber Soul", "lanz": 1965, "gen": "Rock / Pop Rock", "motivo": "Paso previo directo a Revolver"}, {"artista": "Grateful Dead", "album": "Live/Dead", "lanz": 1969, "gen": "Psychedelic Rock / Folk Rock", "motivo": "Directo histórico previo a Workingman's Dead"}, {"artista": "Bob Dylan", "album": "Blood on the Tracks", "lanz": 1975, "gen": "Folk Rock / Rock", "motivo": "Cima previa a Desire (1976)"}, {"artista": "Jimi Hendrix", "album": "Axis: Bold as Love", "lanz": 1967, "gen": "Psychedelic Rock / Blues Rock", "motivo": "Completa el trío de estudio entre Are You Experienced y Electric Ladyland"}, {"artista": "The Velvet Underground", "album": "The Velvet Underground & Nico", "lanz": 1967, "gen": "Art Rock / Garage Rock", "motivo": "Obra fundacional previa a Loaded"}];
+const SHOPS = [{"nombre": "Discogs Marketplace", "dir": "Online · Envío a España", "hor": "24/7", "url": "https://www.discogs.com/sell/list?format=Vinyl&ships_from=Spain"}, {"nombre": "Revólver Records", "dir": "Carrer dels Tallers, 11 · Barcelona", "hor": "Lun–Sáb 10:00–21:00 · Dom cerrado", "url": "https://www.revolverrecords.es/"}, {"nombre": "Discos Paradiso", "dir": "Carrer de Ferlandina, 39 · Barcelona", "hor": "Lun–Jue 11–20 · Vie 11–14:30 / 16–20 · Sáb 12–19 · Dom cerrado", "url": "https://www.discosparadiso.com/"}, {"nombre": "Disco 100", "dir": "Carrer de l'Escorial, 33 · Barcelona", "hor": "Lun 17–20 · Mar–Sáb 10–13:30 / 17–20 (Dom confirmar)", "url": "http://www.disco100.com/"}, {"nombre": "Vinyl Club Barcelona", "dir": "Carrer del Rosselló, 322 · Barcelona", "hor": "Lun–Mié y Dom 10:30–20:00 · Jue–Sáb cerrado", "url": "https://vinylclubbarcelona.com/"}, {"nombre": "8 MM Records BCN", "dir": "Carrer d'Eduardo Conde, 48 · Barcelona", "hor": "Lun–Vie 17:00–19:30 · Sáb 17–20 · Dom cerrado", "url": "https://www.instagram.com/8mmrecords_bcn/"}];
+const STORAGE_KEY = 'archivo_vinilos_v1';
+
+let state = loadState();
+let currentIdx = 0;
+let selectedId = state.records[0]?.id || 1;
+let shelfColorMode = 'cover';
+let quickFilter = 'all';
+let draggedId = null;
+let tempAddPhoto = '';
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return {
+    theme: 'dark',
+    records: INITIAL_DATA.map((r, i) => ({ ...r, fav: false, notas: '', tracks: [], inRot: false, rid: '', photo: '' })),
+    wishlist: [
+      { id: 'w1', artista: 'The Beatles', album: 'Abbey Road', lanz: 1969, gen: 'Rock / Pop Rock' }
+    ]
+  };
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) { toast('Almacenamiento lleno; evita fotos muy grandes'); }
+  updateHeaderStats();
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+function escapeHtml(s='') {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function getBadgeClass(val='') {
+  const v = val.toUpperCase();
+  if (v === 'M') return 'badge-m';
+  if (v === 'NM') return 'badge-nm';
+  if (v === 'VG+') return 'badge-vgplus';
+  if (v === 'VG') return 'badge-vg';
+  if (v === 'G+') return 'badge-gplus';
+  if (v === 'G') return 'badge-g';
+  if (v === 'F' || v === 'P') return 'badge-f';
+  return 'badge-ng';
+}
+function discogsUrl(r) {
+  if (r.rid && r.rid.trim()) return `https://www.discogs.com/release/${encodeURIComponent(r.rid.trim())}`;
+  const q = encodeURIComponent(`${r.artista} ${r.album} ${r.cat}`.trim());
+  return `https://www.discogs.com/search/?type=release&q=${q}`;
+}
+function getVinylVariant(r) {
+  const t = (r.album + ' ' + r.ot).toLowerCase();
+  if (t.includes('perla')) return 'pearl';
+  if (t.includes('transparente')) return 'clear';
+  if (t.includes('verde') && t.includes('morado')) return 'split';
+  return '';
+}
+function isLightColor(hex) {
+  if (!hex || hex.length < 7) return false;
+  const c = hex.replace('#','');
+  const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
+  return (r*299 + g*587 + b*114)/1000 > 155;
+}
+function coverArtHTML(r, compact=false) {
+  if (r.photo) {
+    return `<div class="cover-art" style="background:url('${r.photo}') center/cover no-repeat;padding:0;"></div>`;
+  }
+  const light = isLightColor(r.c1);
+  const txt = light ? '#1E1D1B' : '#EFECE6';
+  const sub = light ? 'rgba(30,29,27,0.72)' : 'rgba(239,236,230,0.72)';
+  return `<div class="cover-art" style="background:linear-gradient(145deg, ${r.c1}, color-mix(in srgb, ${r.c1} 70%, #000));color:${txt};">
+    <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:${compact?'7px':'9px'};opacity:0.85;">
+      <span>${escapeHtml(r.sello.split(' ')[0].toUpperCase())}</span>
+      <span>${r.lanz || ''}</span>
+    </div>
+    <div style="text-align:center;padding:${compact?'2px':'8px'} 0;">
+      <div style="width:${compact?'18px':'44px'};height:3px;background:${r.c2};margin:0 auto ${compact?'4px':'10px'};border-radius:2px;"></div>
+      <div style="font-family:var(--font-serif);font-size:${compact?'9px':'16px'};line-height:1.12;font-weight:500;">${escapeHtml(r.album)}</div>
+      ${compact ? '' : `<div style="font-size:10.5px;color:${sub};margin-top:4px;">${escapeHtml(r.artista)}</div>`}
+    </div>
+    <div style="font-family:var(--font-mono);font-size:${compact?'6px':'8.5px'};color:${sub};display:flex;justify-content:space-between;">
+      <span>${escapeHtml(r.cat)}</span>
+      <span>${r.discos > 1 ? r.discos+'-LP' : 'LP'}</span>
+    </div>
+  </div>`;
+}
+
+function updateHeaderStats() {
+  const total = state.records.length;
+  const discs = state.records.reduce((a,b) => a + (Number(b.discos)||1), 0);
+  document.getElementById('headerStats').textContent = `${total} LPs · ${discs} discos`;
+  document.getElementById('rotCount').textContent = state.records.filter(r => r.inRot).length;
+}
+
+/* Theme */
+document.documentElement.setAttribute('data-theme', state.theme || 'dark');
+document.getElementById('themeToggle').onclick = () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', state.theme);
+  saveState();
+};
+
+/* Navigation */
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
+  document.querySelectorAll('[data-view]').forEach(btn => btn.classList.toggle('active', btn.dataset.view === v));
+  if (v === 'explore') renderExplore();
+  if (v === 'shelf') renderShelf();
+  if (v === 'search') { populateFilters(); renderSearch(); }
+  if (v === 'archive') renderArchive();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => switchView(btn.dataset.view));
+
+/* EXPLORE (SWIPE) */
+function renderExplore() {
+  const list = state.records;
+  if (!list.length) return;
+  if (currentIdx >= list.length) currentIdx = 0;
+  if (currentIdx < 0) currentIdx = list.length - 1;
+  const r = list[currentIdx];
+  const prevIdx = (currentIdx - 1 + list.length) % list.length;
+  const nextIdx = (currentIdx + 1) % list.length;
+  const cards = document.getElementById('carouselCards');
+  cards.innerHTML = [
+    { idx: prevIdx, cls: 'left' },
+    { idx: currentIdx, cls: 'center' },
+    { idx: nextIdx, cls: 'right' }
+  ].map(item => {
+    const rec = list[item.idx];
+    const vv = getVinylVariant(rec);
+    return `<div class="carousel-card ${item.cls}" data-idx="${item.idx}">
+      <div class="cover-wrap" id="coverWrap-${item.cls}">
+        ${coverArtHTML(rec)}
+        <div class="vinyl-disc ${vv}"><div class="vinyl-label" style="background:${rec.c2}"><div class="vinyl-hole"></div></div></div>
+      </div>
+    </div>`;
+  }).join('');
+  cards.querySelectorAll('.carousel-card').forEach(el => {
+    el.onclick = () => {
+      const i = Number(el.dataset.idx);
+      if (i !== currentIdx) { currentIdx = i; renderExplore(); }
+      else el.querySelector('.cover-wrap').classList.toggle('peek');
+    };
+  });
+
+  const pos = currentIdx + 1;
+  const estCode = r.est === 'Superior' ? 'EST. SUP' : 'EST. INF';
+  document.getElementById('swipeMeta').innerHTML = `
+    <div class="badge" style="color:var(--accent);border-color:rgba(212,163,89,0.4);">${estCode} · #${String(pos).padStart(2,'0')}</div>
+    <div class="swipe-title">${escapeHtml(r.album)}</div>
+    <div class="swipe-artist">${escapeHtml(r.artista)} · ${r.lanz}</div>
+    <div class="badge-row">
+      <span class="badge">${r.discos}-LP</span>
+      <span class="badge ${getBadgeClass(r.v)}">V: ${escapeHtml(r.v)}</span>
+      <span class="badge ${getBadgeClass(r.f)}">F: ${escapeHtml(r.f)}</span>
+      <span class="badge">${escapeHtml(r.pais)}</span>
+      ${r.inRot ? '<span class="badge badge-rot">En rotación</span>' : ''}
+      ${r.rev === 'Revisar dato' ? '<span class="badge badge-rev">Revisar</span>' : ''}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn btn-primary btn-sm" onclick="openDetail(${r.id})">Abrir ficha</button>
+      <button class="btn btn-sm" onclick="toggleFav(${r.id}, true)">${r.fav ? '★ Favorito' : '☆ Favorito'}</button>
+      <button class="btn btn-sm" onclick="toggleRotation(${r.id})">${r.inRot ? 'Devolver' : 'A rotación'}</button>
+    </div>
+  `;
+
+  document.getElementById('miniShelf').innerHTML = list.map((rec, i) => `
+    <div class="mini-spine ${i === currentIdx ? 'active' : ''}"
+      style="width:${rec.discos === 3 ? 16 : rec.discos === 2 ? 12 : 8}px;background:${rec.c1};"
+      title="#${i+1} ${escapeHtml(rec.artista)} — ${escapeHtml(rec.album)}"
+      onclick="currentIdx=${i};renderExplore();"></div>
+  `).join('');
+  const activeSpine = document.querySelector('.mini-spine.active');
+  if (activeSpine) activeSpine.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+}
+document.getElementById('swipePrev').onclick = () => { currentIdx--; renderExplore(); };
+document.getElementById('swipeNext').onclick = () => { currentIdx++; renderExplore(); };
+let touchStartX = 0;
+const shell = document.getElementById('carouselShell');
+shell.addEventListener('touchstart', e => touchStartX = e.changedTouches[0].screenX, {passive:true});
+shell.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].screenX - touchStartX;
+  if (Math.abs(dx) > 45) { currentIdx += dx < 0 ? 1 : -1; renderExplore(); }
+}, {passive:true});
+document.addEventListener('keydown', e => {
+  if (document.querySelector('.modal-backdrop.open')) { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); return; }
+  if (document.getElementById('view-explore').classList.contains('active')) {
+    if (e.key === 'ArrowRight') { currentIdx++; renderExplore(); }
+    if (e.key === 'ArrowLeft') { currentIdx--; renderExplore(); }
+  }
+});
+
+/* ESTANTERÍA DIGITAL */
+function condColor(v) {
+  const u = (v||'').toUpperCase();
+  if (u==='M'||u==='NM') return '#5C7360';
+  if (u==='VG+'||u==='VG') return '#A47D43';
+  if (u==='G+'||u==='G') return '#9B5843';
+  return '#47433E';
+}
+function renderShelf(highlightId = null) {
+  if (highlightId) selectedId = highlightId;
+  const sup = state.records.filter(r => r.est === 'Superior');
+  const inf = state.records.filter(r => r.est === 'Inferior');
+  document.getElementById('supCount').textContent = `${sup.length} LPs`;
+  document.getElementById('infCount').textContent = `${inf.length} LPs`;
+
+  const renderTrack = (el, items) => {
+    el.innerHTML = items.map(r => {
+      const bg = shelfColorMode === 'cond' ? condColor(r.v)
+               : shelfColorMode === 'rev' ? (r.rev === 'Revisar dato' ? '#C48A3B' : '#322E29')
+               : r.c1;
+      const txtCol = isLightColor(bg) ? '#1A1918' : '#EFECE6';
+      const wCls = r.discos >= 3 ? 'w3' : r.discos === 2 ? 'w2' : 'w1';
+      const dim = shelfColorMode === 'rev' && r.rev !== 'Revisar dato' ? 'dimmed' : '';
+      return `<div class="spine ${wCls} ${r.id === selectedId ? 'selected' : ''} ${r.inRot ? 'in-rotation' : ''} ${dim}"
+        style="background:${bg};color:${txtCol};"
+        draggable="true" data-id="${r.id}"
+        title="${escapeHtml(r.artista)} — ${escapeHtml(r.album)} (${r.lanz})">
+        <span class="spine-text">${escapeHtml(r.album)}</span>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('.spine').forEach(sp => {
+      sp.onclick = () => { selectedId = Number(sp.dataset.id); renderShelf(); };
+      sp.addEventListener('dragstart', e => { draggedId = Number(sp.dataset.id); e.dataTransfer.effectAllowed = 'move'; });
+      sp.addEventListener('dragover', e => e.preventDefault());
+      sp.addEventListener('drop', e => {
+        e.preventDefault();
+        const targetId = Number(sp.dataset.id);
+        if (draggedId && draggedId !== targetId) moveRecordBefore(draggedId, targetId);
+      });
+    });
+    el.ondragover = e => { e.preventDefault(); el.classList.add('drag-over'); };
+    el.ondragleave = () => el.classList.remove('drag-over');
+    el.ondrop = e => {
+      el.classList.remove('drag-over');
+      if (e.target === el && draggedId) {
+        const rec = state.records.find(x => x.id === draggedId);
+        if (rec) { rec.est = el.dataset.shelf; saveState(); renderShelf(); toast('Movido a estante ' + rec.est); }
+      }
+    };
+  };
+  renderTrack(document.getElementById('shelfSuperior'), sup);
+  renderTrack(document.getElementById('shelfInferior'), inf);
+  renderShelfPreview();
+}
+function moveRecordBefore(srcId, tgtId) {
+  const si = state.records.findIndex(r => r.id === srcId);
+  const ti = state.records.findIndex(r => r.id === tgtId);
+  if (si < 0 || ti < 0) return;
+  const [item] = state.records.splice(si, 1);
+  const target = state.records.find(r => r.id === tgtId);
+  item.est = target.est;
+  const newTi = state.records.findIndex(r => r.id === tgtId);
+  state.records.splice(newTi, 0, item);
+  saveState(); renderShelf(item.id);
+  toast(`Movido a #${newTi + 1} (${item.est})`);
+}
+function nudgeRecord(id, delta) {
+  const idx = state.records.findIndex(r => r.id === id);
+  const ni = idx + delta;
+  if (idx < 0 || ni < 0 || ni >= state.records.length) return;
+  const [item] = state.records.splice(idx, 1);
+  item.est = state.records[Math.min(ni, state.records.length - 1)]?.est || item.est;
+  state.records.splice(ni, 0, item);
+  saveState(); renderShelf(id);
+}
+function toggleShelf(id) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return;
+  r.est = r.est === 'Superior' ? 'Inferior' : 'Superior';
+  saveState(); renderShelf(id);
+  toast(`Pasado a Estante ${r.est}`);
+}
+function renderShelfPreview() {
+  const idx = state.records.findIndex(r => r.id === selectedId);
+  const r = state.records[idx] || state.records[0];
+  if (!r) return;
+  const prev = state.records[idx - 1];
+  const next = state.records[idx + 1];
+  document.getElementById('shelfPreview').innerHTML = `
+    <div class="badge" style="color:var(--accent);border-color:rgba(212,163,89,0.4);margin-bottom:10px;">
+      EST. ${r.est === 'Superior' ? 'SUP' : 'INF'} · #${idx + 1} ${r.inRot ? '· EN ROTACIÓN' : ''}
+    </div>
+    <div style="display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:center;">
+      <div style="width:86px;">${coverArtHTML(r, true)}</div>
+      <div>
+        <div class="panel-title" style="margin-bottom:2px;font-size:1.15rem;">${escapeHtml(r.album)}</div>
+        <div style="font-size:13px;color:var(--ink-muted);margin-bottom:6px;">${escapeHtml(r.artista)} · ${r.lanz}</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <span class="badge">${r.discos}-LP</span>
+          <span class="badge ${getBadgeClass(r.v)}">${escapeHtml(r.v)}</span>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--ink-dim);margin:12px 0;">
+      Entre <strong>${prev ? escapeHtml(prev.album) : 'inicio'}</strong> y <strong>${next ? escapeHtml(next.album) : 'final'}</strong>.
+    </p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      <button class="btn btn-primary btn-sm" onclick="openDetail(${r.id})">Ver ficha</button>
+      <button class="btn btn-sm" onclick="nudgeRecord(${r.id},-1)">← Mover</button>
+      <button class="btn btn-sm" onclick="nudgeRecord(${r.id},1)">Mover →</button>
+      <button class="btn btn-sm" onclick="toggleShelf(${r.id})">${r.est==='Superior'?'↓ Inferior':'↑ Superior'}</button>
+      <button class="btn btn-sm" onclick="toggleRotation(${r.id})">${r.inRot?'Devolver':'Rotación'}</button>
+    </div>
+  `;
+}
+document.querySelectorAll('[data-color]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('[data-color]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    shelfColorMode = btn.dataset.color;
+    renderShelf();
+  };
+});
+
+/* BUSCAR */
+function populateFilters() {
+  const fill = (id, vals, label) => {
+    const el = document.getElementById(id);
+    const cur = el.value;
+    el.innerHTML = `<option value="">${label}</option>` + [...new Set(vals)].filter(Boolean).sort().map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+    el.value = cur;
+  };
+  fill('fGenre', state.records.map(r => r.gen), 'Todos los géneros');
+  fill('fDecade', state.records.map(r => r.lanz ? Math.floor(r.lanz/10)*10 + 's' : ''), 'Todas las décadas');
+  fill('fCountry', state.records.map(r => r.pais), 'Todos los países');
+  fill('fCondV', state.records.map(r => r.v), 'Condición vinilo');
+}
+function renderSearch() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const fg = document.getElementById('fGenre').value;
+  const fd = document.getElementById('fDecade').value;
+  const fc = document.getElementById('fCountry').value;
+  const fv = document.getElementById('fCondV').value;
+  const res = state.records.map((r, i) => ({ r, pos: i+1 })).filter(({r}) => {
+    if (quickFilter === 'Superior' && r.est !== 'Superior') return false;
+    if (quickFilter === 'Inferior' && r.est !== 'Inferior') return false;
+    if (quickFilter === 'rev' && r.rev !== 'Revisar dato') return false;
+    if (quickFilter === 'fav' && !r.fav) return false;
+    if (quickFilter === 'tracks' && !(r.tracks && r.tracks.some(t => t.fav))) return false;
+    if (quickFilter === 'multi' && r.discos < 2) return false;
+    if (quickFilter === 'rot' && !r.inRot) return false;
+    if (fg && r.gen !== fg) return false;
+    if (fd && (Math.floor(r.lanz/10)*10 + 's') !== fd) return false;
+    if (fc && r.pais !== fc) return false;
+    if (fv && r.v !== fv) return false;
+    if (q) {
+      const hay = [r.artista, r.album, r.sello, r.cat, r.gen, r.lanz, r.ot, r.notas, (r.tracks||[]).map(t=>t.title).join(' ')].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  document.getElementById('searchCount').textContent = `${res.length} resultado${res.length===1?'':'s'}`;
+  document.getElementById('searchResults').innerHTML = res.map(({r, pos}) => `
+    <div class="result-row" onclick="openDetail(${r.id})">
+      <div style="width:52px;">${coverArtHTML(r, true)}</div>
+      <div style="min-width:0;">
+        <div style="font-family:var(--font-serif);font-size:1.05rem;font-weight:500;">${escapeHtml(r.album)} ${r.fav ? '★' : ''}</div>
+        <div style="font-size:12.5px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.artista)} · ${escapeHtml(r.sello)} · ${r.lanz}</div>
+        <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+          <span class="badge mono" style="font-size:10.5px;">${escapeHtml(r.cat)}</span>
+          <span class="badge ${getBadgeClass(r.v)}" style="font-size:10.5px;">V: ${escapeHtml(r.v)}</span>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div class="badge" style="color:var(--accent);">${r.est==='Superior'?'SUP':'INF'} · #${pos}</div>
+        <button class="btn btn-sm" style="margin-top:6px;padding:3px 8px;font-size:11px;" onclick="event.stopPropagation();selectedId=${r.id};switchView('shelf');renderShelf(${r.id});">Ver en mueble</button>
+      </div>
+    </div>
+  `).join('') || '<p style="padding:20px;text-align:center;color:var(--ink-dim);">No hay discos con esos filtros.</p>';
+}
+['searchInput','fGenre','fDecade','fCountry','fCondV'].forEach(id => document.getElementById(id).addEventListener('input', renderSearch));
+document.getElementById('clearSearch').onclick = () => {
+  document.getElementById('searchInput').value = '';
+  ['fGenre','fDecade','fCountry','fCondV'].forEach(id => document.getElementById(id).value = '');
+  quickFilter = 'all';
+  document.querySelectorAll('#quickFilters .chip').forEach(c => c.classList.toggle('active', c.dataset.qf === 'all'));
+  renderSearch();
+};
+document.querySelectorAll('#quickFilters .chip').forEach(c => c.onclick = () => {
+  document.querySelectorAll('#quickFilters .chip').forEach(x => x.classList.remove('active'));
+  c.classList.add('active'); quickFilter = c.dataset.qf; renderSearch();
+});
+
+/* DETAIL MODAL */
+function openDetail(id, tab='historia') {
+  const idx = state.records.findIndex(r => r.id === id);
+  const r = state.records[idx];
+  if (!r) return;
+  const vv = getVinylVariant(r);
+  const note = CURATED_NOTES[r.id];
+  const ticks = Array.from({length: 24}, (_, i) => {
+    const active = Math.floor((idx / Math.max(1, state.records.length-1)) * 23) === i;
+    return `<div class="slot-tick ${active?'active':''}"></div>`;
+  }).join('');
+  const prev = state.records[idx-1];
+  const next = state.records[idx+1];
+  const related = state.records.filter(x => x.id !== r.id && (x.artista === r.artista || x.gen === r.gen)).slice(0,4);
+  const tracks = r.tracks || [];
+
+  const tabContent = tab === 'historia' ? `
+    ${note ? `<div class="panel-card" style="background:var(--surface-2);border-left:3px solid var(--accent);">
+      <div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:4px;">NOTA VERIFICADA</div>
+      <p style="font-size:13.5px;line-height:1.65;">${escapeHtml(note)}</p>
+    </div>` : `<p style="font-size:13px;color:var(--ink-dim);margin-bottom:12px;">Aún sin notas de historia curadas para este LP. Puedes añadir las tuyas abajo.</p>`}
+    <div style="margin-bottom:14px;">
+      <label class="spec-label" style="display:block;margin-bottom:6px;">Notas personales / escucha</label>
+      <textarea class="field" rows="3" placeholder="Apunta sensaciones de escucha, historial del ejemplar, comparativas..." onchange="updateField(${r.id}, 'notas', this.value)">${escapeHtml(r.notas||'')}</textarea>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span class="spec-label">Canciones favoritas</span>
+      </div>
+      <div id="trackListDetail">${tracks.map((t, ti) => `
+        <div class="track-item">
+          <button onclick="toggleTrackFav(${r.id},${ti})" style="color:${t.fav?'var(--accent)':'var(--ink-dim)'};font-size:16px;">${t.fav?'★':'☆'}</button>
+          <span style="flex:1;">${escapeHtml(t.title)}</span>
+          <button onclick="removeTrack(${r.id},${ti})" style="color:var(--ink-dim);font-size:12px;">✕</button>
+        </div>`).join('')}</div>
+      <form style="display:flex;gap:6px;margin-top:6px;" onsubmit="event.preventDefault();addTrack(${r.id}, this.t.value);this.reset();">
+        <input class="field" name="t" placeholder="Añadir canción (ej. Whipping Post)" required>
+        <button class="btn btn-sm btn-primary" type="submit">+</button>
+      </form>
+    </div>
+  ` : tab === 'edicion' ? `
+    <div class="spec-grid">
+      <div class="spec-label">Sello</div><div>${escapeHtml(r.sello)}</div>
+      <div class="spec-label">Nº Catálogo</div><div class="mono">${escapeHtml(r.cat)}</div>
+      <div class="spec-label">Año</div><div class="mono">${r.lanz} (ed. ${escapeHtml(r.ed)})</div>
+      <div class="spec-label">País / Discos</div><div>${escapeHtml(r.pais)} · ${r.discos}-LP</div>
+      <div class="spec-label">Género</div><div>${escapeHtml(r.gen)}</div>
+      <div class="spec-label">Extras</div><div>${escapeHtml(r.ot || '—')}</div>
+      <div class="spec-label">Notas cond.</div><div>${escapeHtml(r.nc || '—')}</div>
+      <div class="spec-label">Cond. Vinilo</div>
+      <div><select class="field" onchange="updateField(${r.id},'v',this.value)">${['M','NM','VG+','VG','G+','G','F','P','Not Graded'].map(o=>`<option ${r.v===o?'selected':''}>${o}</option>`).join('')}</select></div>
+      <div class="spec-label">Cond. Funda</div>
+      <div><select class="field" onchange="updateField(${r.id},'f',this.value)">${['M','NM','VG+','VG','G+','G','F','P','Generic','No Cover','Not Graded'].map(o=>`<option ${r.f===o?'selected':''}>${o}</option>`).join('')}</select></div>
+      <div class="spec-label">Revisión</div>
+      <div><select class="field" onchange="updateField(${r.id},'rev',this.value)">${['Confirmado','Revisar dato','Posible duplicado'].map(o=>`<option ${r.rev===o?'selected':''}>${o}</option>`).join('')}</select></div>
+      <div class="spec-label">Release ID</div>
+      <div><input class="field mono" placeholder="ID numérico Discogs" value="${escapeHtml(r.rid||'')}" onchange="updateField(${r.id},'rid',this.value)"></div>
+    </div>
+  ` : `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+      <a class="btn btn-primary" href="${discogsUrl(r)}" target="_blank" rel="noopener">Abrir en Discogs ↗</a>
+      <a class="btn" href="https://www.discogs.com/sell/list?q=${encodeURIComponent(r.artista+' '+r.album)}&format=Vinyl&ships_from=Spain" target="_blank" rel="noopener">Marketplace ES ↗</a>
+      <a class="btn btn-sm" href="https://rateyourmusic.com/search?searchterm=${encodeURIComponent(r.artista+' '+r.album)}" target="_blank" rel="noopener">Rate Your Music ↗</a>
+      <a class="btn btn-sm" href="https://www.allmusic.com/search/all/${encodeURIComponent(r.artista+' '+r.album)}" target="_blank" rel="noopener">AllMusic ↗</a>
+    </div>
+    <div class="panel-card" style="background:var(--surface-2);">
+      <div class="spec-label" style="margin-bottom:4px;">En el estante (${r.est} · #${idx+1})</div>
+      <div style="font-size:12.5px;color:var(--ink-muted);">Antes: ${prev?escapeHtml(prev.album):'—'} · Después: ${next?escapeHtml(next.album):'—'}</div>
+      <div class="slot-bar">${ticks}</div>
+    </div>
+    <div class="spec-label" style="margin:10px 0 6px;">Relacionados en tu colección</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      ${related.map(x => `<button class="btn btn-sm" style="justify-content:flex-start;text-align:left;" onclick="openDetail(${x.id})">${escapeHtml(x.album)} (${x.lanz})</button>`).join('') || '<span style="font-size:12px;color:var(--ink-dim);">Sin coincidencias aún</span>'}
+    </div>
+  `;
+
+  document.getElementById('detailContent').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <span class="badge" style="color:var(--accent);">EST. ${r.est==='Superior'?'SUP':'INF'} · #${idx+1}</span>
+      <div style="display:flex;gap:6px;">
+        <button class="icon-btn" onclick="toggleFav(${r.id});openDetail(${r.id},'${tab}')" title="Favorito">${r.fav?'★':'☆'}</button>
+        <button class="icon-btn" onclick="closeModal('detailModal')">✕</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:108px 1fr;gap:18px;align-items:center;">
+      <div class="cover-wrap peek" style="width:108px;">
+        ${coverArtHTML(r, true)}
+        <div class="vinyl-disc ${vv}"><div class="vinyl-label" style="background:${r.c2}"><div class="vinyl-hole"></div></div></div>
+      </div>
+      <div style="padding-left:14px;">
+        <h2 class="swipe-title" style="font-size:1.45rem;margin-bottom:2px;">${escapeHtml(r.album)}</h2>
+        <div style="color:var(--ink-muted);font-size:14px;margin-bottom:6px;">${escapeHtml(r.artista)} · ${r.lanz}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <span class="badge">${r.discos}-LP</span>
+          <span class="badge ${getBadgeClass(r.v)}">V: ${escapeHtml(r.v)}</span>
+          <span class="badge ${getBadgeClass(r.f)}">F: ${escapeHtml(r.f)}</span>
+        </div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn ${tab==='historia'?'active':''}" onclick="openDetail(${r.id},'historia')">Historia</button>
+      <button class="tab-btn ${tab==='edicion'?'active':''}" onclick="openDetail(${r.id},'edicion')">Edición</button>
+      <button class="tab-btn ${tab==='explorar'?'active':''}" onclick="openDetail(${r.id},'explorar')">Explorar</button>
+    </div>
+    <div>${tabContent}</div>
+  `;
+  document.getElementById('detailModal').classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function updateField(id, key, val) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return; r[key] = val; saveState(); toast('Guardado');
+}
+function toggleFav(id, reExplore=false) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return; r.fav = !r.fav; saveState();
+  if (reExplore) renderExplore();
+  toast(r.fav ? 'Añadido a favoritos' : 'Quitado de favoritos');
+}
+function toggleRotation(id) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return; r.inRot = !r.inRot; saveState();
+  if (document.getElementById('view-explore').classList.contains('active')) renderExplore();
+  if (document.getElementById('view-shelf').classList.contains('active')) renderShelf();
+  toast(r.inRot ? 'Sacado a En rotación (hueco guardado)' : 'Devuelto a su hueco en el mueble');
+}
+function addTrack(id, title) {
+  const r = state.records.find(x => x.id === id);
+  if (!r || !title.trim()) return;
+  r.tracks = r.tracks || [];
+  r.tracks.push({ title: title.trim(), fav: true });
+  saveState(); openDetail(id, 'historia');
+}
+function toggleTrackFav(id, ti) {
+  const r = state.records.find(x => x.id === id);
+  if (!r || !r.tracks[ti]) return;
+  r.tracks[ti].fav = !r.tracks[ti].fav;
+  saveState(); openDetail(id, 'historia');
+}
+function removeTrack(id, ti) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return; r.tracks.splice(ti, 1); saveState(); openDetail(id, 'historia');
+}
+
+/* ASISTENTE DE ORDEN */
+document.getElementById('btnOrderAssistant').onclick = () => {
+  const byArtist = {};
+  state.records.forEach((r, i) => {
+    byArtist[r.artista] = byArtist[r.artista] || [];
+    byArtist[r.artista].push({ album: r.album, lanz: Number(r.lanz)||0, pos: i+1 });
+  });
+  const issues = [];
+  Object.entries(byArtist).forEach(([art, list]) => {
+    if (list.length < 2) return;
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].lanz < list[i-1].lanz) {
+        issues.push(`<strong>${escapeHtml(art)}</strong>: <em>${escapeHtml(list[i].album)}</em> (${list[i].lanz}, #${list[i].pos}) va después de <em>${escapeHtml(list[i-1].album)}</em> (${list[i-1].lanz}, #${list[i-1].pos}).`);
+      }
+    }
+  });
+  document.getElementById('discoAlerts').innerHTML = issues.length
+    ? `<div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:6px;">${issues.length} DISCOGRAFÍA(S) FUERA DE ORDEN</div><ul style="padding-left:16px;font-size:13px;line-height:1.55;">${issues.map(x=>`<li>${x}</li>`).join('')}</ul>`
+    : `<div style="font-size:13px;color:var(--sage);">✓ Todas las discografías siguen orden cronológico de lanzamiento.</div>`;
+  document.getElementById('orderModal').classList.add('open');
+};
+function applyPresetOrder(mode) {
+  const norm = s => (s||'').replace(/^The\s+/i,'').toLowerCase();
+  const copy = [...state.records];
+  if (mode === 'alpha-chrono') copy.sort((a,b) => norm(a.artista).localeCompare(norm(b.artista)) || (a.lanz-b.lanz));
+  if (mode === 'genre-alpha') copy.sort((a,b) => a.gen.localeCompare(b.gen) || norm(a.artista).localeCompare(norm(b.artista)));
+  if (mode === 'genre-chrono') copy.sort((a,b) => a.gen.localeCompare(b.gen) || (a.lanz-b.lanz) || norm(a.artista).localeCompare(norm(b.artista)));
+  if (mode === 'chrono') copy.sort((a,b) => (a.lanz-b.lanz) || norm(a.artista).localeCompare(norm(b.artista)));
+  if (mode === 'label') copy.sort((a,b) => a.sello.localeCompare(b.sello) || (a.lanz-b.lanz));
+  copy.forEach((r, i) => r.est = i < Math.ceil(copy.length/2) ? 'Superior' : 'Inferior');
+  state.records = copy;
+  saveState(); closeModal('orderModal'); renderShelf();
+  toast('Nuevo orden aplicado al mueble digital');
+}
+
+/* ROTACIÓN MODAL */
+document.getElementById('btnRotationDrawer').onclick = () => {
+  const list = state.records.map((r,i)=>({r,pos:i+1})).filter(x=>x.r.inRot);
+  document.getElementById('rotList').innerHTML = list.length
+    ? list.map(({r,pos}) => `<div class="track-item">
+        <div><strong>${escapeHtml(r.album)}</strong><div style="font-size:12px;color:var(--ink-muted);">${escapeHtml(r.artista)} · Hueco: <strong>${r.est} #${pos}</strong></div></div>
+        <button class="btn btn-sm btn-primary" onclick="toggleRotation(${r.id});document.getElementById('btnRotationDrawer').click();">Devolver</button>
+      </div>`).join('')
+    : '<p style="font-size:13px;color:var(--ink-dim);">No hay discos fuera en rotación ahora mismo.</p>';
+  document.getElementById('rotModal').classList.add('open');
+};
+
+/* ADD LP (+ CAMERA / GALLERY) */
+document.getElementById('fabAdd').onclick = () => document.getElementById('addModal').classList.add('open');
+function handlePhotoFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    tempAddPhoto = e.target.result;
+    document.getElementById('addPhotoImg').src = tempAddPhoto;
+    document.getElementById('addPhotoPreview').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+document.getElementById('camInput').onchange = e => handlePhotoFile(e.target.files[0]);
+document.getElementById('galInput').onchange = e => handlePhotoFile(e.target.files[0]);
+document.getElementById('addForm').onsubmit = e => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const id = Math.max(0, ...state.records.map(r => r.id)) + 1;
+  state.records.push({
+    id, artista: fd.get('artista'), album: fd.get('album'),
+    lanz: Number(fd.get('lanz')) || new Date().getFullYear(), ed: fd.get('ed') || '',
+    cat: fd.get('cat') || '', sello: fd.get('sello') || '', pais: fd.get('pais') || 'Por confirmar',
+    discos: Number(fd.get('discos')) || 1, v: fd.get('v'), f: fd.get('f'),
+    orig: 'Añadido en app', nc: '', gen: fd.get('gen') || 'Rock', ot: fd.get('ot') || '',
+    rev: 'Confirmado', est: fd.get('est'), c1: '#3B342E', c2: '#D4A359',
+    fav: false, notas: '', tracks: [], inRot: false, rid: '', photo: tempAddPhoto
+  });
+  tempAddPhoto = '';
+  document.getElementById('addPhotoPreview').style.display = 'none';
+  e.target.reset();
+  saveState(); closeModal('addModal');
+  toast('Vinilo añadido a tu colección');
+  if (document.getElementById('view-shelf').classList.contains('active')) renderShelf(id);
+  else if (document.getElementById('view-explore').classList.contains('active')) { currentIdx = state.records.length-1; renderExplore(); }
+};
+
+/* ARCHIVE (STATS, SUGGESTIONS, WISHLIST, SHOPS, I/O) */
+function renderArchive() {
+  const total = state.records.length;
+  const discs = state.records.reduce((a,b)=>a+(Number(b.discos)||1),0);
+  const artists = new Set(state.records.map(r=>r.artista)).size;
+  const pending = state.records.filter(r=>r.rev==='Revisar dato').length;
+  const noRid = state.records.filter(r=>!r.rid).length;
+  document.getElementById('kpiGrid').innerHTML = [
+    [total, 'Títulos'], [discs, 'Discos físicos'], [artists, 'Artistas únicos'],
+    [pending, 'Pendientes revisión'], [noRid, 'Sin Release ID']
+  ].map(([v,l]) => `<div class="kpi"><div class="kpi-val">${v}</div><div class="kpi-label">${l}</div></div>`).join('');
+
+  const barChart = (el, map) => {
+    const entries = Object.entries(map).sort((a,b)=>b[1]-a[1]);
+    const max = Math.max(1, ...entries.map(x=>x[1]));
+    el.innerHTML = entries.map(([k,v]) => `<div class="bar-row"><span>${escapeHtml(k)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(v/max*100)}%"></div></div><span class="mono" style="text-align:right;">${v}</span></div>`).join('');
+  };
+  const cMap = {}, dMap = {};
+  state.records.forEach(r => {
+    cMap[r.v] = (cMap[r.v]||0) + 1;
+    const dec = r.lanz ? Math.floor(r.lanz/10)*10 + 's' : 'S/F';
+    dMap[dec] = (dMap[dec]||0) + 1;
+  });
+  barChart(document.getElementById('chartCond'), cMap);
+  barChart(document.getElementById('chartDecade'), dMap);
+
+  document.getElementById('suggestionsList').innerHTML = SUGGESTIONS.map((s,i) => `
+    <div class="track-item">
+      <div><strong>${escapeHtml(s.album)}</strong> — ${escapeHtml(s.artista)} (${s.lanz})<div style="font-size:11.5px;color:var(--ink-dim);">${escapeHtml(s.motivo)}</div></div>
+      <button class="btn btn-sm" onclick="addWishItem(${i})">+ Wish</button>
+    </div>`).join('');
+
+  document.getElementById('wishlistList').innerHTML = state.wishlist.map((w,i) => `
+    <div class="track-item">
+      <div><strong>${escapeHtml(w.album)}</strong> — ${escapeHtml(w.artista)} (${w.lanz||''})</div>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-sm btn-primary" onclick="promoteWish(${i})">Añadir</button>
+        <button class="btn btn-sm" onclick="state.wishlist.splice(${i},1);saveState();renderArchive();">✕</button>
+      </div>
+    </div>`).join('') || '<p style="font-size:12.5px;color:var(--ink-dim);">Wishlist vacía.</p>';
+
+  document.getElementById('shopsGrid').innerHTML = SHOPS.map(s => `
+    <a class="track-item" href="${s.url}" target="_blank" rel="noopener" style="color:var(--ink);text-decoration:none;">
+      <div><strong>${escapeHtml(s.nombre)} ↗</strong><div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(s.dir)}</div><div style="font-size:11px;color:var(--ink-dim);">${escapeHtml(s.hor)}</div></div>
+    </a>`).join('');
+}
+function addWishItem(i) {
+  const s = SUGGESTIONS[i];
+  if (!state.wishlist.some(w => w.album === s.album)) {
+    state.wishlist.push({ id: 'w'+Date.now(), artista: s.artista, album: s.album, lanz: s.lanz, gen: s.gen });
+    saveState(); renderArchive(); toast('Añadido a Wishlist');
+  }
+}
+function promoteWish(i) {
+  const w = state.wishlist.splice(i,1)[0];
+  const id = Math.max(0, ...state.records.map(r=>r.id)) + 1;
+  state.records.push({ id, artista: w.artista, album: w.album, lanz: w.lanz||2020, ed:'', cat:'', sello:'', pais:'Por confirmar', discos:1, v:'Not Graded', f:'Not Graded', orig:'Wishlist', nc:'', gen:w.gen||'Rock', ot:'', rev:'Confirmado', est:'Inferior', c1:'#3E3832', c2:'#D4A359', fav:false, notas:'', tracks:[], inRot:false, rid:'', photo:'' });
+  saveState(); renderArchive(); toast('Pasado al catálogo');
+}
+document.getElementById('btnAddWish').onclick = () => {
+  const album = prompt('Título del LP deseado:');
+  if (!album) return;
+  const artista = prompt('Artista:') || 'Por definir';
+  state.wishlist.push({ id:'w'+Date.now(), artista, album, lanz:'', gen:'Rock' });
+  saveState(); renderArchive();
+};
+
+/* EXPORTS / IMPORTS */
+function download(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type}));
+  a.download = name; a.click(); URL.revokeObjectURL(a.href);
+}
+document.getElementById('btnExpCsvWork').onclick = () => {
+  const cols = ['Orden Mueble','Estante','Artista','Álbum','Año Lanzamiento','Año Edición','Nº Catálogo','Sello Discográfico','País Edición','Nº Discos','Condición Vinilo','Condición Funda','Origen Condición','Notas Condición','Género','Otros / Extras','Release ID (Discogs)','URL Búsqueda Discogs','Estado Revisión','Notas Personales'];
+  const esc = v => `"${String(v??'').replace(/"/g,'""')}"`;
+  const rows = state.records.map((r,i) => [i+1,r.est,r.artista,r.album,r.lanz,r.ed,r.cat,r.sello,r.pais,r.discos,r.v,r.f,r.orig,r.nc,r.gen,r.ot,r.rid||'',discogsUrl(r),r.rev,r.notas||''].map(esc).join(';'));
+  download('Catalogo_Vinilos_Trabajo.csv', '\uFEFF' + [cols.join(';'), ...rows].join('\n'), 'text/csv;charset=utf-8');
+};
+document.getElementById('btnExpCsvDiscogs').onclick = () => {
+  const header = 'release_id,price,media_condition,sleeve_condition,status';
+  const rows = state.records.map(r => `${r.rid||''},,"${r.v}","${r.f}",DRAFT`);
+  download('Catalogo_Vinilos_Discogs.csv', [header, ...rows].join('\n'), 'text/csv;charset=utf-8');
+};
+document.getElementById('btnExpJson').onclick = () => download('Archivo_Vinilos_Backup.json', JSON.stringify(state, null, 2), 'application/json');
+document.getElementById('importFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (parsed.records) { state = parsed; saveState(); renderArchive(); toast('Respaldo JSON restaurado'); }
+    } catch(err) { toast('Para CSV usa el cuaderno Colab o revisa el JSON'); }
+  };
+  reader.readAsText(f);
+};
+document.getElementById('btnResetData').onclick = () => {
+  localStorage.removeItem(STORAGE_KEY);
+  state = loadState();
+  saveState(); renderArchive(); toast('Datos iniciales restaurados');
+};
+
+/* Init */
+document.querySelectorAll('.modal-backdrop').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+updateHeaderStats();
+renderExplore();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
