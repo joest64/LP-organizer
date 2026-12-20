@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
-<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <meta name="theme-color" content="#141312">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -351,6 +351,15 @@
     opacity: 0; pointer-events: none; transition: all 0.25s ease; box-shadow: var(--shadow);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .cover-img { width:100%; height:100%; object-fit:cover; display:block; border-radius:inherit; }
+  .cover-pick-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .cover-pick { aspect-ratio:1/1; border-radius:6px; overflow:hidden; border:2px solid transparent; padding:0; background:var(--surface-2); cursor:pointer; }
+  .cover-pick.sel { border-color: var(--accent); }
+  .cover-pick img { width:100%; height:100%; object-fit:cover; display:block; }
+  .cover-compare { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .cover-compare figure { margin:0; }
+  .cover-compare figcaption { font-size:11px; color:var(--ink-dim); margin-top:4px; text-align:center; font-family:var(--font-mono); }
+  .cover-compare img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:6px; border:1px solid var(--border); }
 </style>
 </head>
 <body>
@@ -383,12 +392,7 @@
         <button class="swipe-arrow next" id="swipeNext" aria-label="Siguiente">&#8594;</button>
       </div>
       <div class="swipe-meta" id="swipeMeta"></div>
-      <div class="mini-shelf-wrap">
-        <div class="mini-shelf" id="miniShelf"></div>
-      </div>
-      <p class="mono" style="font-size:11.5px;color:var(--ink-dim);text-align:center;">
-        Desliza o usa ← → · Toca la portada para asomar el vinilo · Orden inicial provisional
-      </p>
+
     </div>
   </section>
 
@@ -703,9 +707,14 @@ function isLightColor(hex) {
   const r = parseInt(c.substr(0,2),16), g = parseInt(c.substr(2,2),16), b = parseInt(c.substr(4,2),16);
   return (r*299 + g*587 + b*114)/1000 > 155;
 }
+function coverSrc(r) {
+  if (r.useOwn && r.photo) return r.photo;
+  return r.cover || r.photo || '';
+}
 function coverArtHTML(r, compact=false) {
-  if (r.photo) {
-    return `<div class="cover-art" style="background:url('${r.photo}') center/cover no-repeat;padding:0;"></div>`;
+  const src = coverSrc(r);
+  if (src) {
+    return `<div class="cover-art" style="padding:0;overflow:hidden;"><img class="cover-img" src="${escapeHtml(src)}" alt="${escapeHtml(r.artista + ' — ' + r.album)}" loading="lazy" onerror="this.parentNode.style.background='var(--surface-2)';this.remove();"></div>`;
   }
   const light = isLightColor(r.c1);
   const txt = light ? '#1E1D1B' : '#EFECE6';
@@ -770,51 +779,20 @@ function renderExplore() {
     { idx: nextIdx, cls: 'right' }
   ].map(item => {
     const rec = list[item.idx];
-    const vv = getVinylVariant(rec);
     return `<div class="carousel-card ${item.cls}" data-idx="${item.idx}">
-      <div class="cover-wrap" id="coverWrap-${item.cls}">
-        ${coverArtHTML(rec)}
-        <div class="vinyl-disc ${vv}"><div class="vinyl-label" style="background:${rec.c2}"><div class="vinyl-hole"></div></div></div>
-      </div>
+      <div class="cover-wrap">${coverArtHTML(rec)}</div>
     </div>`;
   }).join('');
   cards.querySelectorAll('.carousel-card').forEach(el => {
     el.onclick = () => {
       const i = Number(el.dataset.idx);
       if (i !== currentIdx) { currentIdx = i; renderExplore(); }
-      else el.querySelector('.cover-wrap').classList.toggle('peek');
+      else openDetail(list[i].id);
     };
   });
-
-  const pos = currentIdx + 1;
-  const estCode = r.est === 'Superior' ? 'EST. SUP' : 'EST. INF';
   document.getElementById('swipeMeta').innerHTML = `
-    <div class="badge" style="color:var(--accent);border-color:rgba(212,163,89,0.4);">${estCode} · #${String(pos).padStart(2,'0')}</div>
     <div class="swipe-title">${escapeHtml(r.album)}</div>
-    <div class="swipe-artist">${escapeHtml(r.artista)} · ${r.lanz}</div>
-    <div class="badge-row">
-      <span class="badge">${r.discos}-LP</span>
-      <span class="badge ${getBadgeClass(r.v)}">V: ${escapeHtml(r.v)}</span>
-      <span class="badge ${getBadgeClass(r.f)}">F: ${escapeHtml(r.f)}</span>
-      <span class="badge">${escapeHtml(r.pais)}</span>
-      ${r.inRot ? '<span class="badge badge-rot">En rotación</span>' : ''}
-      ${r.rev === 'Revisar dato' ? '<span class="badge badge-rev">Revisar</span>' : ''}
-    </div>
-    <div style="display:flex;gap:8px;margin-top:8px;">
-      <button class="btn btn-primary btn-sm" onclick="openDetail(${r.id})">Abrir ficha</button>
-      <button class="btn btn-sm" onclick="toggleFav(${r.id}, true)">${r.fav ? '★ Favorito' : '☆ Favorito'}</button>
-      <button class="btn btn-sm" onclick="toggleRotation(${r.id})">${r.inRot ? 'Devolver' : 'A rotación'}</button>
-    </div>
-  `;
-
-  document.getElementById('miniShelf').innerHTML = list.map((rec, i) => `
-    <div class="mini-spine ${i === currentIdx ? 'active' : ''}"
-      style="width:${rec.discos === 3 ? 16 : rec.discos === 2 ? 12 : 8}px;background:${rec.c1};"
-      title="#${i+1} ${escapeHtml(rec.artista)} — ${escapeHtml(rec.album)}"
-      onclick="currentIdx=${i};renderExplore();"></div>
-  `).join('');
-  const activeSpine = document.querySelector('.mini-spine.active');
-  if (activeSpine) activeSpine.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+    <div class="swipe-artist">${escapeHtml(r.artista)}</div>`;
 }
 document.getElementById('swipePrev').onclick = () => { currentIdx--; renderExplore(); };
 document.getElementById('swipeNext').onclick = () => { currentIdx++; renderExplore(); };
@@ -832,6 +810,116 @@ document.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft') { currentIdx--; renderExplore(); }
   }
 });
+
+/* PORTADAS ONLINE (iTunes + MusicBrainz/Cover Art Archive, sin claves) */
+function normTxt(t='') {
+  return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/\(.*?\)|\[.*?\]/g,' ').replace(/&/g,' and ').replace(/^the\s+/,'')
+    .replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+}
+function simTxt(a, b) {
+  const A = new Set(normTxt(a).split(' ').filter(Boolean)), B = new Set(normTxt(b).split(' ').filter(Boolean));
+  if (!A.size || !B.size) return 0;
+  let inter = 0; A.forEach(w => { if (B.has(w)) inter++; });
+  return inter / Math.max(A.size, B.size);
+}
+function scoreCand(r, c) {
+  const yr = c.year && r.lanz ? (Math.abs(c.year - r.lanz) <= 1 ? 0.1 : 0) : 0;
+  return simTxt(r.artista, c.artist) * 0.45 + simTxt(r.album, c.title) * 0.45 + yr;
+}
+async function fetchJSON(url) {
+  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+async function searchItunes(r) {
+  const term = encodeURIComponent(`${r.artista} ${r.album}`.replace(/[()\[\]]/g,' '));
+  const j = await fetchJSON(`https://itunes.apple.com/search?term=${term}&entity=album&media=music&limit=12`);
+  return (j.results || []).filter(x => x.artworkUrl100).map(x => ({
+    url: x.artworkUrl100.replace('100x100bb', '600x600bb'),
+    thumb: x.artworkUrl100.replace('100x100bb', '200x200bb'),
+    title: x.collectionName, artist: x.artistName,
+    year: x.releaseDate ? Number(x.releaseDate.slice(0,4)) : null, src: 'Apple'
+  }));
+}
+async function searchMB(r) {
+  const q = encodeURIComponent(`artist:"${r.artista.replace(/"/g,'')}" AND releasegroup:"${r.album.replace(/"/g,'')}"`);
+  const j = await fetchJSON(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=6`);
+  return (j['release-groups'] || []).map(g => ({
+    url: `https://coverartarchive.org/release-group/${g.id}/front-500`,
+    thumb: `https://coverartarchive.org/release-group/${g.id}/front-250`,
+    title: g.title, artist: (g['artist-credit'] || []).map(a => a.name).join(' '),
+    year: g['first-release-date'] ? Number(g['first-release-date'].slice(0,4)) : null, src: 'MusicBrainz'
+  }));
+}
+async function searchCovers(r) {
+  const out = [];
+  try { out.push(...await searchItunes(r)); } catch(e) {}
+  try { out.push(...await searchMB(r)); } catch(e) {}
+  const seen = new Set();
+  return out.map(c => ({ ...c, score: scoreCand(r, c) }))
+    .filter(c => !seen.has(c.url) && seen.add(c.url))
+    .sort((a, b) => b.score - a.score);
+}
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+let coverQueueRunning = false;
+async function autoFillCovers() {
+  if (coverQueueRunning || !navigator.onLine) return;
+  coverQueueRunning = true;
+  try {
+    for (const r of state.records) {
+      if (r.cover || r.coverTried) continue;
+      const cands = await searchCovers(r);
+      const best = cands[0];
+      r.coverTried = true;
+      if (best && best.score >= 0.5) { r.cover = best.url; r.coverSrc = best.src; }
+      saveState();
+      if (document.getElementById('view-explore').classList.contains('active')) {
+        const vis = [currentIdx-1, currentIdx, currentIdx+1].map(i => state.records[(i + state.records.length) % state.records.length]);
+        if (vis.includes(r)) renderExplore();
+      }
+      await sleep(1200); // respeta los límites de las APIs
+    }
+  } finally { coverQueueRunning = false; }
+}
+async function showCoverPicker(id) {
+  const r = state.records.find(x => x.id === id);
+  const box = document.getElementById('coverPicker');
+  if (!r || !box) return;
+  box.innerHTML = '<p class="mono" style="font-size:12px;color:var(--ink-dim);margin-top:10px;">Buscando portadas…</p>';
+  const cands = (await searchCovers(r)).slice(0, 12);
+  const own = r.photo ? `<div class="cover-compare">
+      <figure><img src="${escapeHtml(r.photo)}" alt=""><figcaption>TU FOTO</figcaption></figure>
+      <figure><img src="${escapeHtml(r.cover || '')}" alt="" onerror="this.style.visibility='hidden'"><figcaption>PORTADA ACTUAL</figcaption></figure>
+    </div>` : '';
+  box.innerHTML = own + (cands.length ? `
+    <div class="spec-label" style="margin-top:10px;">Toca la que coincide con tu disco</div>
+    <div class="cover-pick-grid">${cands.map((c, i) => `
+      <button class="cover-pick ${c.url === r.cover ? 'sel' : ''}" title="${escapeHtml(c.artist + ' — ' + c.title + (c.year ? ' (' + c.year + ')' : '') + ' · ' + c.src)}" data-i="${i}">
+        <img src="${escapeHtml(c.thumb)}" alt="" loading="lazy" onerror="this.closest('.cover-pick').remove()">
+      </button>`).join('')}
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;"><button class="btn btn-sm" onclick="setCover(${r.id}, '')">Quitar portada</button></div>`
+    : '<p style="font-size:13px;color:var(--ink-dim);margin-top:10px;">No encontré portadas online para este disco. Revisa que artista y título estén bien escritos.</p>');
+  box.querySelectorAll('.cover-pick').forEach(b => b.onclick = () => {
+    const c = cands[Number(b.dataset.i)];
+    setCover(r.id, c.url, c.src);
+  });
+}
+function setCover(id, url, src='') {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return;
+  r.cover = url; r.coverSrc = src; r.coverTried = true; r.useOwn = false;
+  saveState(); openDetail(id); renderExplore();
+  toast(url ? 'Portada actualizada' : 'Portada quitada');
+}
+function toggleOwnPhoto(id) {
+  const r = state.records.find(x => x.id === id);
+  if (!r) return;
+  r.useOwn = !r.useOwn; saveState(); openDetail(id); renderExplore();
+}
+window.addEventListener('online', autoFillCovers);
+setTimeout(autoFillCovers, 1500);
 
 /* ESTANTERÍA DIGITAL */
 function condColor(v) {
@@ -1111,10 +1199,7 @@ function openDetail(id, tab='historia') {
       </div>
     </div>
     <div style="display:grid;grid-template-columns:108px 1fr;gap:18px;align-items:center;">
-      <div class="cover-wrap peek" style="width:108px;">
-        ${coverArtHTML(r, true)}
-        <div class="vinyl-disc ${vv}"><div class="vinyl-label" style="background:${r.c2}"><div class="vinyl-hole"></div></div></div>
-      </div>
+      <div class="cover-wrap" style="width:108px;">${coverArtHTML(r, true)}</div>
       <div style="padding-left:14px;">
         <h2 class="swipe-title" style="font-size:1.45rem;margin-bottom:2px;">${escapeHtml(r.album)}</h2>
         <div style="color:var(--ink-muted);font-size:14px;margin-bottom:6px;">${escapeHtml(r.artista)} · ${r.lanz}</div>
@@ -1125,6 +1210,11 @@ function openDetail(id, tab='historia') {
         </div>
       </div>
     </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn btn-sm" onclick="showCoverPicker(${r.id})">Cambiar portada</button>
+      ${r.photo ? `<button class="btn btn-sm" onclick="toggleOwnPhoto(${r.id})">${r.useOwn ? 'Usar portada online' : 'Usar mi foto'}</button>` : ''}
+    </div>
+    <div id="coverPicker"></div>
     <div class="tabs">
       <button class="tab-btn ${tab==='historia'?'active':''}" onclick="openDetail(${r.id},'historia')">Historia</button>
       <button class="tab-btn ${tab==='edicion'?'active':''}" onclick="openDetail(${r.id},'edicion')">Edición</button>
@@ -1221,13 +1311,20 @@ document.getElementById('btnRotationDrawer').onclick = () => {
 document.getElementById('fabAdd').onclick = () => document.getElementById('addModal').classList.add('open');
 function handlePhotoFile(file) {
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    tempAddPhoto = e.target.result;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const max = 500, k = Math.min(1, max / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    tempAddPhoto = cv.toDataURL('image/jpeg', 0.75);
+    URL.revokeObjectURL(url);
     document.getElementById('addPhotoImg').src = tempAddPhoto;
     document.getElementById('addPhotoPreview').style.display = 'block';
   };
-  reader.readAsDataURL(file);
+  img.onerror = () => toast('No pude leer esa foto (¿formato HEIC?). Prueba con JPG.');
+  img.src = url;
 }
 document.getElementById('camInput').onchange = e => handlePhotoFile(e.target.files[0]);
 document.getElementById('galInput').onchange = e => handlePhotoFile(e.target.files[0]);
@@ -1248,7 +1345,8 @@ document.getElementById('addForm').onsubmit = e => {
   document.getElementById('addPhotoPreview').style.display = 'none';
   e.target.reset();
   saveState(); closeModal('addModal');
-  toast('Vinilo añadido a tu colección');
+  toast('Vinilo añadido · buscando portada…');
+  autoFillCovers();
   if (document.getElementById('view-shelf').classList.contains('active')) renderShelf(id);
   else if (document.getElementById('view-explore').classList.contains('active')) { currentIdx = state.records.length-1; renderExplore(); }
 };
@@ -1364,7 +1462,9 @@ renderExplore();
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
   });
 }
 </script>
