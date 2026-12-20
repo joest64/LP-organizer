@@ -182,10 +182,17 @@
     position: relative; width: 100%; max-width: 720px; height: clamp(260px, 52vw, 350px);
     display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-y;
   }
+  .carousel-shell { perspective: 900px; perspective-origin: 50% 45%; }
+  #carouselCards { transform-style: preserve-3d; }
   .carousel-card {
-    position: absolute; width: clamp(220px, 46vw, 300px); transition: transform 0.36s cubic-bezier(.22,.61,.36,1), opacity 0.3s ease;
-    cursor: pointer;
+    position: absolute; left: 50%; top: 50%; width: clamp(200px, 50vw, 290px);
+    margin-left: calc(clamp(200px, 50vw, 290px) / -2); margin-top: calc(clamp(200px, 50vw, 290px) / -2);
+    cursor: pointer; will-change: transform, opacity; backface-visibility: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
+  @media (hover: none) and (pointer: coarse) { .swipe-arrow { display: none; } }
+  .carousel-card .cover-wrap { box-shadow: 0 18px 40px rgba(0,0,0,0.55); border-radius: 6px; }
+  .carousel-card .cf-shade { position: absolute; inset: 0; border-radius: 6px; background: #000; pointer-events: none; }
   .carousel-card.center { z-index: 5; transform: translateX(0) scale(1); opacity: 1; }
   .carousel-card.left { z-index: 3; transform: translateX(-68%) scale(0.82); opacity: 0.48; filter: brightness(0.75); }
   .carousel-card.right { z-index: 3; transform: translateX(68%) scale(0.82); opacity: 0.48; filter: brightness(0.75); }
@@ -805,109 +812,154 @@ function switchView(v) {
 document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => switchView(btn.dataset.view));
 
 /* EXPLORE (SWIPE) */
+/* EXPLORAR: carrusel 3D tipo Cover Flow con física (arrastre continuo, inercia y frenado suave) */
+const CF = { pos: 0, vel: 0, target: null, raf: 0, last: 0, els: new Map(), metaIdx: -1, W: 260 };
+function cfMod(i) { const n = state.records.length; return ((i % n) + n) % n; }
+function cfCard(i) {
+  let el = CF.els.get(i);
+  const rec = state.records[cfMod(i)];
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'carousel-card';
+    el.dataset.v = i;
+    el.addEventListener('click', () => {
+      if (swipeSuppressClick) return;
+      const v = Number(el.dataset.v);
+      if (Math.abs(v - CF.pos) < 0.3) openDetail(state.records[cfMod(v)].id);
+      else cfGoTo(v);
+    });
+    document.getElementById('carouselCards').appendChild(el);
+    CF.els.set(i, el);
+  }
+  const key = rec.id + '|' + coverSrc(rec);
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = `<div class="cover-wrap">${coverArtHTML(rec)}</div><div class="cf-shade"></div>`;
+  }
+  return el;
+}
+function cfLayout() {
+  const list = state.records;
+  if (!list.length) return;
+  const shellW = document.getElementById('carouselShell').clientWidth || 360;
+  const first = CF.els.values().next().value;
+  CF.W = (first && first.offsetWidth) || Math.min(290, Math.max(200, shellW * 0.5));
+  const W = CF.W, R = 5, base = Math.round(CF.pos);
+  const keep = new Set();
+  for (let i = base - R; i <= base + R; i++) {
+    keep.add(i);
+    const el = cfCard(i);
+    const d = i - CF.pos, ad = Math.abs(d), sg = Math.sign(d);
+    const near = Math.min(ad, 1);
+    const x = sg * (near * W * 0.64 + Math.max(0, ad - 1) * W * 0.17);
+    const rot = -sg * near * 62;
+    const z = -near * W * 0.45 - Math.max(0, ad - 1) * 12;
+    el.style.transform = `translate3d(${x}px,0,${z}px) rotateY(${rot}deg)`;
+    el.style.zIndex = String(100 - Math.round(ad * 10));
+    el.style.opacity = ad > R - 0.5 ? String(Math.max(0, R - ad)) : '1';
+    el.querySelector('.cf-shade').style.opacity = String(Math.min(0.55, ad * 0.35));
+    el.style.pointerEvents = ad > R - 1 ? 'none' : 'auto';
+  }
+  for (const [i, el] of CF.els) if (!keep.has(i)) { el.remove(); CF.els.delete(i); }
+  const idx = cfMod(Math.round(CF.pos));
+  currentIdx = idx;
+  if (CF.metaIdx !== idx) {
+    CF.metaIdx = idx;
+    const r = list[idx];
+    document.getElementById('swipeMeta').innerHTML = `
+      <div class="swipe-title">${escapeHtml(r.album)}</div>
+      <div class="swipe-artist">${escapeHtml(r.artista)}</div>`;
+  }
+}
+function cfFrame(t) {
+  const dt = Math.min(48, t - (CF.last || t)); CF.last = t;
+  if (!drag) {
+    if (CF.target === null) {
+      // Inercia con rozamiento; cuando va lento, elige el disco donde se detendrá.
+      CF.pos += CF.vel * dt;
+      CF.vel *= Math.pow(0.9965, dt);
+      if (Math.abs(CF.vel) < 0.0025) CF.target = Math.round(CF.pos + CF.vel * 120);
+    } else {
+      // Muelle amortiguado hacia el disco elegido.
+      const k = 0.00018, c = 0.026;
+      const acc = (CF.target - CF.pos) * k - CF.vel * c;
+      CF.vel += acc * dt; CF.pos += CF.vel * dt;
+      if (Math.abs(CF.target - CF.pos) < 0.0015 && Math.abs(CF.vel) < 0.0005) {
+        CF.pos = CF.target; CF.vel = 0; cfLayout(); CF.raf = 0; CF.last = 0; return;
+      }
+    }
+  }
+  cfLayout();
+  CF.raf = requestAnimationFrame(cfFrame);
+}
+function cfKick() { if (!CF.raf) { CF.last = 0; CF.raf = requestAnimationFrame(cfFrame); } }
+function cfGoTo(v) { CF.target = v; CF.vel = CF.vel || 0; cfKick(); }
+function spinning() { return !!CF.raf; }
+function stopSpin() { if (CF.raf) { CF.target = Math.round(CF.pos); cfKick(); } }
 function renderExplore() {
   const list = state.records;
   if (!list.length) return;
-  if (currentIdx >= list.length) currentIdx = 0;
-  if (currentIdx < 0) currentIdx = list.length - 1;
-  const r = list[currentIdx];
-  const prevIdx = (currentIdx - 1 + list.length) % list.length;
-  const nextIdx = (currentIdx + 1) % list.length;
-  const cards = document.getElementById('carouselCards');
-  cards.innerHTML = [
-    { idx: prevIdx, cls: 'left' },
-    { idx: currentIdx, cls: 'center' },
-    { idx: nextIdx, cls: 'right' }
-  ].map(item => {
-    const rec = list[item.idx];
-    return `<div class="carousel-card ${item.cls}" data-idx="${item.idx}">
-      <div class="cover-wrap">${coverArtHTML(rec)}</div>
-    </div>`;
-  }).join('');
-  cards.querySelectorAll('.carousel-card').forEach(el => {
-    el.onclick = () => {
-      if (swipeSuppressClick) return;
-      const i = Number(el.dataset.idx);
-      if (i !== currentIdx) { currentIdx = i; renderExplore(); }
-      else openDetail(list[i].id);
-    };
-  });
-  document.getElementById('swipeMeta').innerHTML = `
-    <div class="swipe-title">${escapeHtml(r.album)}</div>
-    <div class="swipe-artist">${escapeHtml(r.artista)}</div>`;
+  if (currentIdx >= list.length || currentIdx < 0) currentIdx = cfMod(currentIdx);
+  // Si otra parte de la app cambió el disco actual, saltamos ahí sin animación.
+  if (cfMod(Math.round(CF.pos)) !== currentIdx && !CF.raf) {
+    const base = Math.round(CF.pos);
+    let delta = currentIdx - cfMod(base);
+    if (delta > list.length / 2) delta -= list.length;
+    if (delta < -list.length / 2) delta += list.length;
+    CF.pos = base + delta; CF.vel = 0; CF.target = null;
+  }
+  CF.metaIdx = -1;
+  cfLayout();
 }
-
-/* SWIPE CON INERCIA: el carrusel sigue girando según la velocidad del gesto */
-let spinTimer = null, swipeSuppressClick = false;
-function stopSpin() { clearTimeout(spinTimer); spinTimer = null; }
-function stepExplore(dir) { currentIdx += dir; renderExplore(); }
-function spinExplore(steps, dir) {
-  stopSpin();
-  let done = 0;
-  const tick = () => {
-    stepExplore(dir); done++;
-    const left = steps - done;
-    if (left > 0) {
-      // Rápido al principio y frenando al final, como una rueda.
-      const delay = Math.min(320, 45 + 260 / Math.max(1, left));
-      spinTimer = setTimeout(tick, delay);
-    } else spinTimer = null;
-  };
-  tick();
-}
-document.getElementById('swipePrev').onclick = () => { stopSpin(); stepExplore(-1); };
-document.getElementById('swipeNext').onclick = () => { stopSpin(); stepExplore(1); };
+let swipeSuppressClick = false, spinTimer = null;
+document.getElementById('swipePrev').onclick = () => cfGoTo(Math.round(CF.target ?? CF.pos) - 1);
+document.getElementById('swipeNext').onclick = () => cfGoTo(Math.round(CF.target ?? CF.pos) + 1);
 const shell = document.getElementById('carouselShell');
 shell.style.touchAction = 'pan-y';
 let drag = null;
 shell.addEventListener('pointerdown', e => {
   if (e.target.closest('.swipe-arrow')) return;
-  const wasSpinning = !!spinTimer;
-  stopSpin();
-  drag = { x0: e.clientX, samples: [{ x: e.clientX, t: performance.now() }], moved: false, wasSpinning };
+  const wasMoving = !!CF.raf && Math.abs(CF.vel) > 0.002;
+  drag = { x0: e.clientX, pos0: CF.pos, samples: [{ x: e.clientX, t: performance.now() }], moved: false, wasMoving };
+  CF.vel = 0; CF.target = null;
+  cfKick();
 }, { passive: true });
 shell.addEventListener('pointermove', e => {
   if (!drag) return;
   const now = performance.now();
   drag.samples.push({ x: e.clientX, t: now });
-  while (drag.samples.length > 2 && now - drag.samples[0].t > 120) drag.samples.shift();
+  while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
   const dx = e.clientX - drag.x0;
-  if (Math.abs(dx) > 8) drag.moved = true;
-  document.getElementById('carouselCards').style.transform = `translateX(${dx * 0.5}px)`;
+  if (Math.abs(dx) > 6) drag.moved = true;
+  CF.pos = drag.pos0 - dx / (CF.W * 0.64);
 }, { passive: true });
 function endDrag(e) {
   if (!drag) return;
-  const cards = document.getElementById('carouselCards');
-  cards.style.transform = '';
-  const dx = e.clientX - drag.x0;
-  const first = drag.samples[0], last = { x: e.clientX, t: performance.now() };
-  const dt = Math.max(16, last.t - first.t);
-  const v = (last.x - first.x) / dt; // px/ms
-  const dir = (Math.abs(v) > 0.05 ? v : dx) < 0 ? 1 : -1;
-  // Un toque que solo detiene el giro no abre la ficha.
-  swipeSuppressClick = drag.moved || drag.wasSpinning;
+  const first = drag.samples[0], now = performance.now();
+  const dt = Math.max(16, now - first.t);
+  const vpx = (e.clientX - first.x) / dt; // px/ms
+  CF.vel = Math.max(-0.07, Math.min(0.07, -vpx / (CF.W * 0.64) * 1.4)); // discos/ms, con tope
+  if (Math.abs(CF.vel) < 0.004) CF.target = Math.round(CF.pos);
+  else CF.target = null;
+  swipeSuppressClick = drag.moved || drag.wasMoving;
   if (swipeSuppressClick) setTimeout(() => { swipeSuppressClick = false; }, 60);
-  if (drag.moved && (Math.abs(dx) > 40 || Math.abs(v) > 0.3)) {
-    const speed = Math.abs(v);
-    const steps = speed < 0.45 ? 1 : Math.min(60, Math.round(speed * speed * 7 + speed * 3));
-    spinExplore(steps, dir);
-  }
   drag = null;
+  cfKick();
 }
 shell.addEventListener('pointerup', endDrag);
 shell.addEventListener('pointercancel', endDrag);
 shell.addEventListener('wheel', e => {
-  if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || Math.abs(e.deltaX) < 4) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+  if (!d) return;
   e.preventDefault();
-  if (spinTimer) return;
-  stepExplore(e.deltaX > 0 ? 1 : -1);
-  spinTimer = setTimeout(() => { spinTimer = null; }, 90);
+  CF.target = null; CF.vel += d * 0.00004; cfKick();
 }, { passive: false });
+window.addEventListener('resize', () => cfLayout());
 document.addEventListener('keydown', e => {
   if (document.querySelector('.modal-backdrop.open')) { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open')); return; }
   if (document.getElementById('view-explore').classList.contains('active')) {
-    if (e.key === 'ArrowRight') { stopSpin(); stepExplore(1); }
-    if (e.key === 'ArrowLeft') { stopSpin(); stepExplore(-1); }
+    if (e.key === 'ArrowRight') cfGoTo(Math.round(CF.target ?? CF.pos) + 1);
+    if (e.key === 'ArrowLeft') cfGoTo(Math.round(CF.target ?? CF.pos) - 1);
   }
 });
 
@@ -1072,7 +1124,7 @@ async function autoFillCovers() {
       saveState();
       if (document.getElementById('view-explore').classList.contains('active')) {
         const vis = [currentIdx-1, currentIdx, currentIdx+1].map(i => state.records[(i + state.records.length) % state.records.length]);
-        if (vis.includes(r) && !spinTimer) renderExplore();
+        if (vis.includes(r)) cfLayout();
       }
     }
   } finally { coverQueueRunning = false; }
