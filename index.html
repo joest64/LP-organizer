@@ -501,6 +501,7 @@
       <div style="display:grid;gap:8px;">
         <input class="field mono" id="syncUrl" placeholder="URL de la aplicación web (…/exec)" autocomplete="off">
         <input class="field mono" id="syncToken" placeholder="Token" autocomplete="off">
+        <input class="field mono" id="geminiKey" placeholder="Clave de Gemini (AIza…) · se pega una sola vez" autocomplete="off">
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;">
           <input type="checkbox" id="syncAuto"> Automático: traer al abrir la app y subir cada cambio
         </label>
@@ -1330,7 +1331,7 @@ function openDetail(id, tab='historia') {
     ${note ? `<div class="panel-card" style="background:var(--surface-2);border-left:3px solid var(--accent);">
       <div class="mono" style="font-size:11px;color:var(--accent);margin-bottom:4px;">NOTA VERIFICADA</div>
       <p style="font-size:13.5px;line-height:1.65;">${escapeHtml(note)}</p>
-    </div>` : `<p style="font-size:13px;color:var(--ink-dim);margin-bottom:12px;">Aún sin notas de historia curadas para este LP. Puedes añadir las tuyas abajo.</p>`}
+    </div>` : ''}
     <div class="panel-card" style="background:var(--surface-2);margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
         <span class="mono" style="font-size:11px;color:var(--accent);">CURIOSIDADES</span>
@@ -1339,7 +1340,7 @@ function openDetail(id, tab='historia') {
       ${r.curios ? `<div style="font-size:13.5px;line-height:1.65;white-space:pre-line;">${escapeHtml(r.curios)}</div>
         ${(r.curiosSrc || []).length ? `<div style="font-size:11.5px;color:var(--ink-dim);margin-top:8px;">Fuentes: ${(r.curiosSrc || []).slice(0,5).map(x => `<a href="${escapeHtml(x.uri)}" target="_blank" rel="noopener" style="color:var(--ink-muted);">${escapeHtml(x.title || 'enlace')}</a>`).join(' · ')}</div>` : ''}
         <div style="font-size:11px;color:var(--ink-dim);margin-top:6px;">Generado por Gemini con búsqueda en Google. Puede contener errores.</div>`
-      : `<p style="font-size:13px;color:var(--ink-dim);">Historias de la portada, la grabación y anécdotas del disco, buscadas en internet.</p>`}
+      : `<p style="font-size:13px;color:var(--ink-dim);">${syncReady() ? 'Buscando historias de la portada, la grabación y anécdotas del disco…' : 'Conecta la planilla (Archivo › Sincronización) para que la app busque la historia de cada disco.'}</p>`}
     </div>
     <div style="margin-bottom:14px;">
       <label class="spec-label" style="display:block;margin-bottom:6px;">Notas personales / escucha</label>
@@ -1428,7 +1429,9 @@ function openDetail(id, tab='historia') {
     </div>
     <div>${tabContent}</div>
   `;
-  document.getElementById('detailModal').classList.add('open');
+  const dm = document.getElementById('detailModal'); dm.dataset.id = String(r.id); dm.dataset.tab = tab;
+  dm.classList.add('open');
+  if (!r.curios && syncReady() && !curiosInFlight.has(r.id) && (r.curiosFail || 0) < 2) fetchCurios(r.id, true).catch(() => {});
 }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 function updateField(id, key, val) {
@@ -1665,6 +1668,22 @@ function initSyncPanel() {
   u.onchange = () => { sync.url = u.value.trim(); saveSync(); };
   t.onchange = () => { sync.token = t.value.trim(); saveSync(); };
   a.onchange = () => { sync.auto = a.checked; saveSync(); if (a.checked) pullSheet(); };
+  const gk = document.getElementById('geminiKey');
+  gk.onchange = async () => {
+    const key = gk.value.trim(); if (!key) return;
+    if (!syncReady()) { toast('Primero pon la URL y el token'); return; }
+    setSyncStatus('Guardando la clave de Gemini en el script…');
+    try {
+      const res = await fetch(sync.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token: sync.token, action: 'guardarClave', key }) });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error);
+      gk.value = ''; sync.geminiOk = true; saveSync();
+      setSyncStatus('Clave de Gemini guardada. Empiezo a buscar curiosidades…');
+      state.records.forEach(r => { r.curiosFail = 0; });
+      startCuriosQueue(true);
+    } catch (e) { setSyncStatus('No se pudo guardar la clave: ' + e.message); }
+  };
   document.getElementById('btnSyncPull').onclick = () => pullSheet();
   document.getElementById('btnSyncPush').onclick = () => pushSheet();
   if (sync.lastPush || sync.lastPull) {
@@ -1674,6 +1693,7 @@ function initSyncPanel() {
 }
 initSyncPanel();
 if (sync.auto && syncReady()) setTimeout(() => pullSheet(!window.__syncFromLink), 800);
+setTimeout(() => startCuriosQueue(), 5000);
 
 /* CURIOSIDADES CON GEMINI (a través del script de la planilla) */
 async function requestCurios(r) {
@@ -1686,25 +1706,51 @@ async function requestCurios(r) {
   if (!j.ok) throw new Error(j.error || 'Error del script');
   return j;
 }
-async function fetchCurios(id) {
+const curiosInFlight = new Set();
+function detailShowing(id) {
+  const m = document.getElementById('detailModal');
+  return m.classList.contains('open') && m.dataset.id === String(id);
+}
+async function fetchCurios(id, auto = false) {
   const r = state.records.find(x => x.id === id);
-  if (!r) return;
-  if (!syncReady()) { toast('Primero conecta la planilla en Archivo › Sincronización'); return; }
+  if (!r || curiosInFlight.has(id)) return;
+  if (!syncReady()) { if (!auto) toast('Primero conecta la planilla en Archivo › Sincronización'); return; }
+  curiosInFlight.add(id);
   const btn = document.getElementById('btnCurios');
-  if (btn) { btn.disabled = true; btn.textContent = 'Buscando…'; }
+  if (btn && detailShowing(id)) { btn.disabled = true; btn.textContent = 'Buscando…'; }
   try {
     const j = await requestCurios(r);
-    r.curios = j.text; r.curiosSrc = j.sources || [];
+    r.curios = j.text; r.curiosSrc = j.sources || []; r.curiosFail = 0;
     saveState();
-    const modalOpen = document.getElementById('detailModal').classList.contains('open');
-    if (modalOpen) openDetail(id, 'historia');
+    if (!sync.geminiOk) { sync.geminiOk = true; saveSync(); setTimeout(() => startCuriosQueue(), 3000); }
+    if (detailShowing(id)) openDetail(id, document.getElementById('detailModal').dataset.tab || 'historia');
   } catch (e) {
-    toast('Gemini no respondió: ' + e.message);
-    if (btn) { btn.disabled = false; btn.textContent = '✨ Buscar con Gemini'; }
-  }
+    r.curiosFail = (r.curiosFail || 0) + 1;
+    if (!auto || detailShowing(id)) toast('Gemini no respondió: ' + e.message);
+    if (btn && detailShowing(id)) { btn.disabled = false; btn.textContent = '✨ Buscar con Gemini'; }
+    throw e;
+  } finally { curiosInFlight.delete(id); }
+}
+// Cola en segundo plano: busca las curiosidades de cada disco que aún no las tenga, una cada pocos segundos.
+let curiosQueueOn = false;
+async function startCuriosQueue(force = false) {
+  if (curiosQueueOn || !syncReady() || (!sync.geminiOk && !force)) return;
+  curiosQueueOn = true;
+  try {
+    for (const r of state.records) {
+      if (r.curios || (r.curiosFail || 0) >= 2 || curiosInFlight.has(r.id)) continue;
+      if (document.hidden) { await new Promise(res => document.addEventListener('visibilitychange', res, { once: true })); }
+      try { await fetchCurios(r.id, true); sync.geminiOk = true; saveSync(); }
+      catch (e) {
+        if (/clave|cuota|quota|429|Token/i.test(e.message)) { setSyncStatus('Curiosidades en pausa: ' + e.message); break; }
+      }
+      await sleep(6000);
+    }
+  } finally { curiosQueueOn = false; }
 }
 let curiosBatchRunning = false;
-async function fetchCuriosAll() {
+async function fetchCuriosAll() { state.records.forEach(r => { r.curiosFail = 0; }); return startCuriosQueue(true); }
+async function fetchCuriosAllOld() {
   if (!syncReady()) { toast('Primero conecta la planilla'); return; }
   if (curiosBatchRunning) { curiosBatchRunning = false; return; }
   curiosBatchRunning = true;

@@ -70,6 +70,7 @@ function doPost(e) {
     const body = JSON.parse(e.postData.contents);
     comprobarToken_(body.token);
     if (body.action === 'curiosidades') return curiosidades_(body);
+    if (body.action === 'guardarClave') return guardarClave_(body.key);
     if (!Array.isArray(body.rows)) throw new Error('Faltan filas');
     const escritas = escribir_(body.rows);
     return { ok: true, written: escritas };
@@ -144,13 +145,22 @@ function escribir_(rows) {
 
 /* ---------- Curiosidades con Gemini (búsqueda en Google) ---------- */
 
+// La app envía la clave una sola vez; queda guardada en las propiedades del script.
+function guardarClave_(key) {
+  key = String(key || '').trim();
+  if (!/^AIza[\w-]{30,}$/.test(key)) throw new Error('Eso no parece una clave de Gemini (empieza por «AIza»)');
+  PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', key);
+  PropertiesService.getScriptProperties().deleteProperty('GEMINI_MODEL');
+  return { ok: true };
+}
+
 // Se prueba en este orden y se recuerda el primero que funcione (los nombres cambian con el tiempo).
 const MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
 
 function curiosidades_(b) {
   const props = PropertiesService.getScriptProperties();
   const key = props.getProperty('GEMINI_KEY');
-  if (!key) throw new Error('Falta la clave GEMINI_KEY en las propiedades del script');
+  if (!key || !/^AIza/.test(key)) throw new Error('Falta la clave de Gemini: pégala en la app (Archivo › Sincronización)');
   const edicion = [b.sello, b.cat, b.pais].filter(x => x && x !== 'Por confirmar').join(', ');
   const prompt =
     'Eres un experto en historia del rock y en coleccionismo de vinilos. Busca en internet y escribe en español ' +
