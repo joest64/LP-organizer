@@ -1748,11 +1748,11 @@ if (sync.auto && syncReady()) setTimeout(() => pullSheet(!window.__syncFromLink)
 setTimeout(() => startCuriosQueue(), 5000);
 
 /* CURIOSIDADES CON GEMINI (a través del script de la planilla) */
-async function requestCurios(r) {
+async function requestCurios(r, force = false) {
   const res = await fetch(sync.url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ token: sync.token, action: 'curiosidades', artista: r.artista, album: r.album, lanz: r.lanz, sello: r.sello, cat: r.cat, pais: r.pais })
+    body: JSON.stringify({ token: sync.token, action: 'curiosidades', id: r.id, force, artista: r.artista, album: r.album, lanz: r.lanz, sello: r.sello, cat: r.cat, pais: r.pais })
   });
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'Error del script');
@@ -1771,13 +1771,13 @@ async function fetchCurios(id, auto = false) {
   const btn = document.getElementById('btnCurios');
   if (btn && detailShowing(id)) { btn.disabled = true; btn.textContent = 'Buscando…'; }
   try {
-    const j = await requestCurios(r);
+    const j = await requestCurios(r, !auto && !!r.curios);
     r.curios = j.text; r.curiosSrc = j.sources || []; r.curiosFail = 0;
     saveState();
     if (!sync.geminiOk) { sync.geminiOk = true; saveSync(); setTimeout(() => startCuriosQueue(), 3000); }
     if (detailShowing(id)) openDetail(id, document.getElementById('detailModal').dataset.tab || 'historia');
   } catch (e) {
-    r.curiosFail = (r.curiosFail || 0) + 1;
+    if (!/cuota|quota|l[ií]mite|429/i.test(e.message)) r.curiosFail = (r.curiosFail || 0) + 1;
     if (!auto || detailShowing(id)) toast('Gemini no respondió: ' + e.message);
     if (btn && detailShowing(id)) { btn.disabled = false; btn.textContent = '✨ Buscar con Gemini'; }
     throw e;
@@ -1794,9 +1794,9 @@ async function startCuriosQueue(force = false) {
       if (document.hidden) { await new Promise(res => document.addEventListener('visibilitychange', res, { once: true })); }
       try { await fetchCurios(r.id, true); sync.geminiOk = true; saveSync(); }
       catch (e) {
-        if (/clave|cuota|quota|429|Token/i.test(e.message)) { setSyncStatus('Curiosidades en pausa: ' + e.message); break; }
+        if (/clave|cuota|quota|l[ií]mite|429|Token/i.test(e.message)) { setSyncStatus('Curiosidades en pausa: ' + e.message.slice(0, 160)); setTimeout(() => startCuriosQueue(), 10 * 60 * 1000); break; }
       }
-      await sleep(6000);
+      await sleep(13000);
     }
   } finally { curiosQueueOn = false; }
 }

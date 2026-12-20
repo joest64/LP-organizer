@@ -95,6 +95,33 @@ function hoja_() {
   return sh;
 }
 
+function asegurarCabeceras_(sh) {
+  if (sh.getMaxColumns() < N) sh.insertColumnsAfter(sh.getMaxColumns(), N - sh.getMaxColumns());
+  // Cabeceras de las columnas propias de la app (S en adelante), con el estilo de la cabecera existente.
+  const extra = sh.getRange(1, 19, 1, N - 18);
+  extra.setValues([COLUMNAS.slice(18).map(c => c[1])]);
+  sh.getRange(1, 18).copyTo(extra, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+}
+
+function col_(k) { return COLUMNAS.findIndex(c => c[0] === k); }
+function norm_(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Fila (índice 0 = fila 2 de la hoja) del disco, por ID de la app o por artista + álbum.
+function buscarFila_(vals, b) {
+  const iId = col_('id');
+  if (b.id !== undefined && b.id !== null && b.id !== '') {
+    const i = vals.findIndex(r => String(r[iId]) === String(b.id));
+    if (i >= 0) return i;
+  }
+  const a = norm_(b.artista), t = norm_(b.album);
+  return vals.findIndex(r => norm_(r[0]) === a && norm_(r[1]) === t);
+}
+function fuentesTexto_(sources) { return (sources || []).map(x => (x.title || '') + ' <' + x.uri + '>').join('\n'); }
+function fuentesLista_(txt) {
+  return String(txt || '').split('\n').map(l => l.match(/^(.*)<(\S+)>\s*$/)).filter(Boolean).map(m => ({ title: m[1].trim(), uri: m[2] }));
+}
+
 function leer_() {
   const sh = hoja_();
   const last = sh.getLastRow();
@@ -114,11 +141,7 @@ function escribir_(rows) {
   lock.waitLock(20000);
   try {
     const sh = hoja_();
-    if (sh.getMaxColumns() < N) sh.insertColumnsAfter(sh.getMaxColumns(), N - sh.getMaxColumns());
-    // Cabeceras de las columnas propias de la app (S–W), con el estilo de la cabecera existente.
-    const extra = sh.getRange(1, 19, 1, N - 18);
-    extra.setValues([COLUMNAS.slice(18).map(c => c[1])]);
-    sh.getRange(1, 18).copyTo(extra, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    asegurarCabeceras_(sh);
 
     const needed = rows.length + 1;
     if (sh.getMaxRows() < needed) sh.insertRowsAfter(sh.getMaxRows(), needed - sh.getMaxRows());
@@ -158,6 +181,26 @@ function guardarClave_(key) {
 const MODELOS = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
 
 function curiosidades_(b) {
+  // 1) Si el disco ya tiene curiosidades en la planilla, se devuelven sin volver a buscar.
+  const sh = hoja_();
+  const last = sh.getLastRow();
+  const vals = last >= 2 ? sh.getRange(2, 1, last - 1, Math.min(N, sh.getMaxColumns())).getValues() : [];
+  const fila = buscarFila_(vals, b);
+  const iC = col_('curios'), iS = col_('curiosSrc');
+  if (fila >= 0 && !b.force && vals[fila][iC]) {
+    return { ok: true, text: String(vals[fila][iC]), sources: fuentesLista_(vals[fila][iS]), cached: true };
+  }
+  // 2) Si no, se buscan con Gemini y se guardan en la fila del disco.
+  const r = generarCuriosidades_(b);
+  if (fila >= 0) {
+    asegurarCabeceras_(sh);
+    sh.getRange(fila + 2, iC + 1, 1, 2).setValues([[r.text, fuentesTexto_(r.sources)]]);
+  }
+  r.saved = fila >= 0;
+  return r;
+}
+
+function generarCuriosidades_(b) {
   const props = PropertiesService.getScriptProperties();
   const key = props.getProperty('GEMINI_KEY');
   if (!key || key.length < 30) throw new Error('Falta la clave de Gemini: pégala en la app (Archivo › Sincronización)');
@@ -186,7 +229,12 @@ function curiosidades_(b) {
     const code = res.getResponseCode();
     const j = JSON.parse(res.getContentText() || '{}');
     if (code === 404 || code === 400 && /model/i.test(JSON.stringify(j.error || ''))) { ultimoError = modelo + ' no disponible'; continue; }
-    if (code === 429) throw new Error('Gemini: cuota agotada, prueba más tarde');
+    if (code === 429) {
+      const msg = ((j.error && j.error.message) || '').slice(0, 300);
+      // Si este modelo no tiene cuota gratuita, se prueba el siguiente.
+      if (/limit:\s*0|free_tier.*0/i.test(msg)) { ultimoError = modelo + ' sin cuota gratuita'; continue; }
+      throw new Error('Gemini: límite de uso alcanzado (' + modelo + '). ' + msg);
+    }
     if (code !== 200) throw new Error('Gemini ' + code + ': ' + ((j.error && j.error.message) || 'error'));
     if (guardado !== modelo) props.setProperty('GEMINI_MODEL', modelo);
     const cand = (j.candidates || [])[0] || {};
