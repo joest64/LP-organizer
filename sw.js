@@ -1,6 +1,6 @@
 // Cambia VERSION en cada actualización de la app (p. ej. '2026-12-21a').
 // Esto borra la caché antigua y fuerza a los móviles a usar la versión nueva.
-const VERSION = '2026-12-20k';
+const VERSION = '2026-12-26a';
 const CACHE_NAME = 'archivo-vinilos-' + VERSION;
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg',
                 './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
